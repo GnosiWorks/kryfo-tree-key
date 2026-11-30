@@ -3,3 +3,11 @@ Copyright 2026 GnosiWorks
 
 Kryfo Tree Key by GnosiWorks, made for Kryfo.
 https://kryfo.app
+
+The code is licensed under the GNU Affero General Public License, version 3
+only (AGPL-3.0-only), see LICENSE. This includes the scripts and the
+cross-check tools that make or check the test vectors.
+
+The specification and the test vectors (the vector data files) are licensed
+under the Creative Commons Attribution 4.0 International License (CC BY 4.0),
+see LICENSE-CC-BY-4.0. Attribution: "Kryfo Tree Key by GnosiWorks".

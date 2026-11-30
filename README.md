@@ -20,4 +20,5 @@ Questions and reviews are welcome: open an issue, or write to Kryfo's developer 
 
 ## License
 
-Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+- Code: AGPL-3.0-only, see [LICENSE](LICENSE).
+- Specification and test vectors: CC BY 4.0, see [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0) and [NOTICE](NOTICE).

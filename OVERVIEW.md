@@ -104,6 +104,7 @@ There's no library code yet.
    any bug can be replayed exactly. We borrowed this idea from FoundationDB and TigerBeetle.
 5. A formal model of the new parts, then a full code audit before communities ship in Kryfo.
 
-KTK will be open source under the Apache-2.0 licence. The "Not audited yet" line stays until the audit is done.
+KTK will be open source: the code under AGPL-3.0-only, the specification and the test vectors under CC BY 4.0.
+The "Not audited yet" line stays until the audit is done.
 
 Questions, doubts and "this will break because..." are all very welcome. Open an issue.
