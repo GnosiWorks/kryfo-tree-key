@@ -40,7 +40,8 @@ outside review of the specification, a formal model of the new parts, and a full
 
 ## How it stays post-quantum
 
-By "post-quantum" we mean confidentiality: a future quantum computer shouldn't be able to read today's posts.
+By "post-quantum" we mean confidentiality: Kryfo Tree Key is designed so that a future quantum computer can't read
+today's posts.
 
 - Joining uses X-Wing, a hybrid of ML-KEM-768 (the NIST standard, FIPS 203) and X25519. An attacker would have to
   break both.
