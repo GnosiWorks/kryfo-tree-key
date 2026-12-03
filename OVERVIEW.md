@@ -1,6 +1,6 @@
 # Kryfo Tree Key (KTK)
 
-Not audited yet. Specification outline 0.1.3 (frozen), November 2026. This is a design. Nothing here has shipped.
+Not audited yet. Specification outline 0.1.3 (frozen), November 2026. Nothing here has shipped in Kryfo yet.
 
 ## What it is
 
@@ -15,15 +15,15 @@ The core idea isn't new, and that's on purpose: a binary tree of keys, the Logic
 Lam, 1998; RFC 2627). Every member sits at a leaf. A phone only holds the keys on the path from its own leaf up to
 the top, which is about 17 keys in a community of 100,000. The top key protects the posts.
 
-When someone is removed, we only replace the keys on their path. At 100,000 members that's 33 small encrypted
+When someone is removed, only the keys on their path are replaced. At 100,000 members that's 33 small encrypted
 pieces, about 1.8 KB all together, and each member only downloads the bit it needs (about 0.7 KB in the middle
-case, measured in our prototype). A new member gets one sealed packet of roughly 3 to 6 KB (computed). Nobody else
-downloads anything when someone joins.
+case, measured in the project's prototype). A new member gets one sealed packet of roughly 3 to 6 KB (computed).
+Nobody else downloads anything when someone joins.
 
 ## Why not MLS
 
-MLS (RFC 9420) is the IETF standard for group encryption. It's well analysed, and honestly we'd rather use a
-standard than write our own. At this size it just doesn't fit yet:
+MLS (RFC 9420) is the IETF standard for group encryption. It's well analysed, and honestly the project would
+rather use a standard than write its own. At this size it just doesn't fit yet:
 
 - **Joins get too big.** In MLS a new member receives the whole tree. Going by the per-member size another project
   measured, that's about 36 MB at 100,000 members (computed). Over Tor that's 10 to 24 minutes of waiting. KTK
@@ -32,15 +32,15 @@ standard than write our own. At this size it just doesn't fit yet:
   came first. MLS projects running over relays need extra rules to pick a winner. KTK is built so most of these
   races can't happen in the first place (more below).
 - **The lighter variant isn't ready.** There's a "partial" MLS draft that would shrink joins, but as of November
-  2026 it has expired without a new version, and there's no Rust library for it. We keep the member side of KTK
-  behind a clean interface so we can swap it out later if that changes.
+  2026 it has expired without a new version, and there's no Rust library for it. The member side of KTK sits
+  behind a clean interface so it can be swapped out later if that changes.
 
-What we give up is a ready-made standard with years of analysis behind it. We plan to make up for that with an
-outside review of the specification, a formal model of the new parts, and a full code audit.
+What this gives up is a ready-made standard with years of analysis behind it. The project plans to make up for that
+with an outside review of the specification, a formal model of the new parts, and a full code audit.
 
 ## How it stays post-quantum
 
-By "post-quantum" we mean confidentiality: Kryfo Tree Key is designed so that a future quantum computer can't read
+Here "post-quantum" means confidentiality: Kryfo Tree Key is designed so that a future quantum computer can't read
 today's posts.
 
 - Joining uses X-Wing, a hybrid of ML-KEM-768 (the NIST standard, FIPS 203) and X25519. An attacker would have to
@@ -49,13 +49,13 @@ today's posts.
   this key size.
 - Admins talk to each other over channels that are already post-quantum in Kryfo.
 
-Two limits we want to be upfront about. Signatures are still Ed25519 for now, so a future quantum attacker could
+Two limits to be upfront about. Signatures are still Ed25519 for now, so a future quantum attacker could
 forge new signatures, though still not read old posts. The outline keeps room for a post-quantum owner key before
 the format is fixed. And X-Wing is still an Internet-Draft, not an RFC yet.
 
 ## How admins and keepers work
 
-Every change to members, roles, settings and keys goes into one signed, numbered list we call the chain. The chain
+Every change to members, roles, settings and keys goes into one signed, numbered list called the chain. The chain
 decides the order of everything, never the relays. If two relays deliver changes in a different order, every
 device still ends up in the same place.
 
@@ -81,31 +81,33 @@ Relays see ciphertext, roughly how big a community is, and when it's active. The
 pseudonyms or contact graphs. In Kryfo each community gets its own Tor circuit, so a relay can't easily tell which
 communities belong to the same phone.
 
-Some things no design can give you at this size, and we don't pretend otherwise: keeping secrets among 100,000
+Some things no design can give you at this size, and KTK doesn't pretend otherwise: keeping secrets among 100,000
 people, taking back something someone already read, hiding that a community exists at all, or stopping mass-made
 accounts without asking for identity or payment.
 
-## Where we are
+## Where the project stands
 
 - A specification outline, version 0.1.3 (frozen), with the rules for ordering, takeovers, forks and post-quantum
-  use, plus an honest list of what's still open.
+  use, plus an honest list of what's still open. The byte-level specification (0.2) is being written.
 - A prototype of the tree, which is where the size figures above come from.
 - A small throwaway model that checks the fork and takeover rules across lots of random small runs. Two draft rules
-  we rejected are kept in it, to show the checks actually catch them. It's a sanity check, not a proof.
-- A simulator plan, a test plan and an audit scope.
-
-There's no library code yet.
+  the project rejected are kept in it, to show the checks actually catch them. It's a sanity check, not a proof.
+- The core library in Rust (crates/kryfo-ktk): the chain, the key tree, catch-up and the keeper's side. Like the
+  design says, it has no networking, no clock and no storage of its own.
+- A C interface to the core (crates/kryfo-ktk-ffi), which is how the Kryfo apps will call it.
+- A deterministic simulator (crates/kryfo-ktk-sim): owner, keeper, voters, relays, the key tree and faults, all run
+  from one seed, so any bug can be replayed exactly. The idea is borrowed from FoundationDB and TigerBeetle.
+- The relay's checker in Go (relaycheck/), which judges the same bytes the core writes.
+- Test vectors (vectors/) that the core and the relay's checker both have to match byte for byte.
+- A test plan and an audit scope.
 
 ## What's next
 
-1. Specification 0.2, with exact byte layouts and test vectors.
+1. Specification 0.2, with exact byte layouts matching the test vectors here.
 2. An outside review of the specification by protocol cryptographers.
-3. The core library in Rust, with no networking.
-4. A deterministic simulator: whole communities with many devices, relays and failures, all run from one seed, so
-   any bug can be replayed exactly. We borrowed this idea from FoundationDB and TigerBeetle.
-5. A formal model of the new parts, then a full code audit before communities ship in Kryfo.
+3. A formal model of the new parts, then a full code audit before communities ship in Kryfo.
 
-KTK will be open source: the code under AGPL-3.0-only, the specification and the test vectors under CC BY 4.0.
+KTK is open source: the code under AGPL-3.0-only, the specification and the test vectors under CC BY 4.0.
 The "Not audited yet" line stays until the audit is done.
 
 Questions, doubts and "this will break because..." are all very welcome. Open an issue.

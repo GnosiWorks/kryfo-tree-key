@@ -1,0 +1,21 @@
+# the c header: cbindgen --config cbindgen.toml --output include/kryfo_ktk.h
+language = "C"
+include_guard = "KRYFO_KTK_H"
+usize_is_size_t = true
+documentation = true
+documentation_style = "c99"
+cpp_compat = true
+header = """/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Kryfo Tree Key (KTK) C ABI. Made by cbindgen from src/lib.rs: do not edit.
+ *
+ * Every call takes and gives framed fields: each field is a u32 little endian length and its bytes, one
+ * after another. Numbers are fields of 4 bytes (u32) or 8 bytes (u64), little endian; a "?" field may be
+ * empty. A list is one field holding framed items. On KTK_OK a non-empty output is in *out and goes back
+ * through ktk_free, which wipes it; an empty output and every error leave *out null and *out_len 0.
+ * Nothing is kept between calls, and every random field is drawn inside the library. */"""
+
+[parse]
+parse_deps = false
+
+[export]
+prefix = ""

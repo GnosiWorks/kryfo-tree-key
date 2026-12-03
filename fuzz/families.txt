@@ -1,0 +1,15 @@
+# the c abi calls by family (one per ffi source file), one cargo-fuzz target each: ffi_<family>.
+# a target's first byte picks the call: (byte & 0x7f) % count, in this order. read by src/lib.rs and seeds.py
+chain: store_new store_insert store_state entry_open
+door: door_key join_request door_seal door_open join_packet_open
+tree: member_info member_apply member_rebuilt member_advance keeper_info keeper_first_keying keeper_rekey keeper_rebuild_seals keeper_join_packet keeper_removal
+keys: version epoch_keys post_key
+owner: owner_key owner_chain transfer_prepare transfer_pin transfer_sign transfer_check_file
+keeper: keeper_due keeper_prepare keeper_heartbeat keeper_apply keeper_rekeyed
+sign: request_sign rollover_request term_key_new lost_report_sign term_start_owner term_start_quorum vote_sign hand_off_sign
+desc: descriptor_check descriptor_newer descriptor_sign
+capsule: capsule_seal capsule_open
+digest: digest_check
+post: post_seal post_open
+catchup: keeper_window_open keeper_digest member_digest missed_keys checkpoint_read keeper_checkpoint
+parts: parts_sign part_open

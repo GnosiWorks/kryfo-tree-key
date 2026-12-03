@@ -1,0 +1,27 @@
+[package]
+name = "kryfo-ktk"
+description = "Kryfo Tree Key (KTK): community chain and key tree, bytes in and bytes out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+ed25519-dalek.workspace = true
+curve25519-dalek.workspace = true
+sha2.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+aes-gcm.workspace = true
+hpke.workspace = true
+zeroize.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

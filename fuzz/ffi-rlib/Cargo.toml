@@ -1,0 +1,21 @@
+# the ffi crate's own source as an rlib, so the targets call the abi in process. the ffi crate itself stays a
+# cdylib only: an rlib crate type there changes the shipped library's bytes (its symbol hashes)
+[package]
+name = "kryfo-ktk-ffi-rlib"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[lib]
+name = "kryfo_ktk_ffi"
+path = "../../crates/kryfo-ktk-ffi/src/lib.rs"
+doc = false
+test = false
+
+[dependencies]
+ktk = { package = "kryfo-ktk", path = "../../crates/kryfo-ktk" }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "=0.2.191", default-features = false }

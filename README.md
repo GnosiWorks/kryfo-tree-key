@@ -1,21 +1,45 @@
 # Kryfo Tree Key
 
-**Not audited yet.** This is a design, not shipped software. There is no library code here yet.
+**Not audited yet.** A specification review and a code audit are planned before any release.
 
 Kryfo Tree Key (KTK) is the key tree Kryfo plans to use for large end-to-end encrypted communities: groups and
 channels from a few dozen to many thousands of members, with post-quantum protection, over Tor.
 
 Start with [OVERVIEW.md](OVERVIEW.md): what it is, why it is not MLS, how admins and keepers work, and what comes
-next.
+next. This repository holds the Rust core, its C ABI, the relay's checker in Go and the test vectors.
+
+## Layout
+
+| path | what |
+| :- | :- |
+| crates/kryfo-ktk | the core: bytes in, bytes out; no network, clock, storage or randomness of its own |
+| crates/kryfo-ktk-ffi | C ABI (libkryfo_ktk, header in include/; version 4, not frozen) |
+| crates/kryfo-ktk-sim | deterministic simulator: chain, key tree, forks and repair |
+| relaycheck/ | the relay's checker in Go: bytes in, verdict out, on the same vectors |
+| vectors/ | test vectors the core must reproduce byte for byte |
+| fuzz/ | cargo-fuzz targets for the core's parsers and the C ABI (nightly, its own workspace) |
 
 ## Status
 
 - Specification outline 0.1.3 (frozen). The byte-level specification (0.2) is being written.
-- Not audited yet. A specification review and a code audit are planned before any release.
+- Chain: entry encoding, entry ids, the Ed25519 rule, owner chain and owner transfer, term starts, votes, fork
+  evidence, admin requests, heartbeat, descriptor, and the held-set rule that computes the chain state.
+- Tree: epochs and keys from the root, wraps, path rekeys, grows, repairs, rebuild wraps, X-Wing seals, door
+  content, join request, rollover and join packet.
+- Catch-up: daily and running digests, checkpoints, signed parts, and the member side that reads them.
+- Keeper: the sign floor and the ban record, handed back for the app to store before anything is signed under
+  them or counts, and the loop that says when to heartbeat, digest and rekey.
+
+## Build
+
+    cargo test --release --workspace
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo fmt --all --check
+    cd relaycheck && go vet ./... && go test ./...
 
 ## Feedback
 
-Questions and reviews are welcome: open an issue, or write to Kryfo's developer from inside the
+Questions and reviews are welcome: open an issue, or write to Kryfo from inside the
 [Kryfo app](https://kryfo.app).
 
 ## License

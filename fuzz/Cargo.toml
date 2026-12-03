@@ -1,0 +1,184 @@
+# cargo-fuzz targets for the core parsers and the c abi. not part of the main workspace:
+# nightly only, built and run by fuzz/run.sh. see README.md
+[package]
+name = "kryfo-ktk-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[lib]
+name = "ktk_fuzz"
+path = "src/lib.rs"
+
+[dependencies]
+libfuzzer-sys = "0.4"
+ktk = { package = "kryfo-ktk", path = "../crates/kryfo-ktk" }
+kryfo_ktk_ffi = { package = "kryfo-ktk-ffi-rlib", path = "ffi-rlib" }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+hex = "=0.4.3"
+serde_json = "=1.0.154"
+
+# its own workspace, so the main one and its lock stay as they are
+[workspace]
+members = [".", "ffi-rlib"]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "capsule"
+path = "fuzz_targets/capsule.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "checkpoint"
+path = "fuzz_targets/checkpoint.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "digest"
+path = "fuzz_targets/digest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "door"
+path = "fuzz_targets/door.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_capsule"
+path = "fuzz_targets/ffi_capsule.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_catchup"
+path = "fuzz_targets/ffi_catchup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_chain"
+path = "fuzz_targets/ffi_chain.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_desc"
+path = "fuzz_targets/ffi_desc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_digest"
+path = "fuzz_targets/ffi_digest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_door"
+path = "fuzz_targets/ffi_door.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_keeper"
+path = "fuzz_targets/ffi_keeper.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_keys"
+path = "fuzz_targets/ffi_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_owner"
+path = "fuzz_targets/ffi_owner.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_parts"
+path = "fuzz_targets/ffi_parts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_post"
+path = "fuzz_targets/ffi_post.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_sign"
+path = "fuzz_targets/ffi_sign.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_tree"
+path = "fuzz_targets/ffi_tree.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "part"
+path = "fuzz_targets/part.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "post"
+path = "fuzz_targets/post.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "state"
+path = "fuzz_targets/state.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tree"
+path = "fuzz_targets/tree.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wrap"
+path = "fuzz_targets/wrap.rs"
+test = false
+doc = false
+bench = false

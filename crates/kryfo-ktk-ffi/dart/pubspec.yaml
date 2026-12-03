@@ -1,0 +1,9 @@
+name: kryfo_ktk_smoke
+description: calls the Kryfo Tree Key (KTK) C ABI from Dart on the host, once per call shape
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  ffi: ^2.1.4

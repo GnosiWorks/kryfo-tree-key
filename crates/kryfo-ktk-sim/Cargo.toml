@@ -1,0 +1,14 @@
+[package]
+name = "kryfo-ktk-sim"
+description = "Deterministic simulator for Kryfo Tree Key (KTK)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+kryfo-ktk.workspace = true
+
+[lints]
+workspace = true
