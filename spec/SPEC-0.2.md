@@ -112,14 +112,17 @@ in the order they weigh for us:
   the size and timing of every object. KTK objects have a fixed size (a 3,584 B door request, a 294 B
   certificate, a 211 B heartbeat) or are padded to the classes of 8.7, and a member fetches one bucket of a
   rekey (8.3), so sizes say less about who joined, who left and who reads what. A fresh node key is wrapped
-  under each child key with AES-256-GCM (52 B, 8.2), not sent with HPKE to each copath node (the X-Wing enc
-  alone is 1,120 B, 2.3). Public key work happens only at the join.
+  under each child key with AES-256-GCM (52 B, 8.2), not sent with HPKE to each copath node. With a
+  post-quantum suite that matters: the X-Wing enc alone is 1,120 B, against 32 B for X25519 (2.3). Public key
+  work happens only at the join.
   (profile) In Kryfo a community's relays follow each person's own mode: Private through Tor, Fast straight to
   every community server, Kryfo's or anyone else's; only an onion address needs Tor. No
   community picks its own route.
 - **Relays hold no keys and decide neither order nor membership.** Relays store ciphertext and carry the chain.
   Order and membership come from the signed chain, which every device checks. Relays do check what they store
-  (RL-6), gate door answers and can withhold; that is why relay silence alone never starts a takeover (6.2).
+  (RL-6), gate door answers and can withhold. Where the admin channel runs through the relays a voter reads, one
+  relay that withholds both can make a working keeper look silent; the false takeover repair is the backstop
+  (6.2, Amendment 19).
 - **Size, last.** Communities reach 100,000 to 200,000 members. The numbers at 200,000 are in the table below.
   Against plain MLS, whose welcome carries the whole tree, the gap is large; against partial MLS it is smaller,
   mostly the symmetric wraps, and not by itself a reason to leave a standard.
@@ -137,11 +140,13 @@ so its column gives the shape, not bytes:
 | who can commit | the keeper of the term only (6) | any member the group's policy allows; two commits on one epoch need a rule to pick one |
 
 What KTK gives up:
-- **Members do not commit.** A member cannot refresh its own path when it wants. It can ask for a fresh leaf
-  with a rollover (10.3), but the change lands only when the keeper writes the rekey. Post-compromise security
-  for a member comes with the next keeper rekey that touches its path (a join or removal below it, a rollover, a
-  rebuild), not on demand. With history off every key ticks each period (1.5), which gives forward secrecy over
-  time, but a tick heals nothing: whoever holds a path can tick it too.
+- **Members do not commit, and a path rekey alone does not heal.** A path rekey wraps each fresh key under its
+  child keys (8.2), so whoever holds a member's path opens it as the member does. A member heals only when it
+  gets a fresh leaf key sealed to a fresh public key: today that is a rollover (10.3), which the member asks for
+  and the keeper lands with its next rekey, not on demand. A rebuild (10.6) seals to the rebuild key kept since
+  the last join or rollover, so it heals a leaked path but not a device whose keys were taken. With history off
+  every key ticks each period (1.5), which gives forward secrecy over time, but a tick heals nothing: whoever
+  holds a path can tick it too.
 - **Shared history reaches back.** A community that turns history on (fixed in the genesis, 4.1) lets a new
   member read earlier posts, by design (8.5). Forward secrecy against later members is given up there.
 - **The keeper is a trust point for its term.** It holds every node key and makes every fresh one, so while it
@@ -1169,12 +1174,14 @@ sending stops after F, which by default comes before T.
 
 What waits is everything that needs a chain entry or a rekey: joins (no join packet, 10.5), removals, leaves, bans
 and their lifting, timeouts, role and setting changes, deleting a post (request action 8, also for one's own
-post), rollovers, and every rekey. So a member being removed keeps reading until a keeper rekeys. Requests are
-signed and carried whole (7.1), so an admin sends them again to the next keeper and it applies them.
+post), rollovers, and every rekey. So a member being removed keeps reading until a keeper rekeys. A request is
+signed by its admin and does not depend on the keeper that receives it (7.1), so it can be sent again to the next
+keeper, which applies it or refuses it by the usual rules (a lapsed join, a request made at a head too old, 7.1a).
 
 How long it waits, with the defaults of the owner start (6.1, all guesses): a voter may vote once the keeper has
 been silent for T = 360 minutes (60 to 4,320) on the admin channel and on every relay the voter reads (6.2).
-Successor i in the succession order proposes after T plus i succession steps of 20 minutes, and voters wait the
+Successor i in the succession order, the first counted as 0 (as the simulator does), proposes after T plus i
+succession steps of 20 minutes, and voters wait the
 vote wait, 120 seconds, after the first proposal they see (outline TK-6). With the first successor online a new
 term starts about T plus the vote wait after the keeper went quiet, one succession step later for each successor
 ahead of the proposer that is offline. A keeper lost report (6.6, reason 3), signed by the owner key or by the
