@@ -1,0 +1,207 @@
+(* SPDX-License-Identifier: AGPL-3.0-only *)
+(* grow.m.pv: grow at once with a late member (8.9, O-5 b).
+   depth 1 first keying sized for A + late L (leaf0 A, leaf1 seat of L); an add N takes the seat; the full tree
+   grows at once (kind 4, depth 2); L then late-joins leaf2 (node 6) in a path rekey; L is removed later.
+   default: the app drops the records at the grow, L gets a normal join (sees from its join on).
+   KEEP_RECORDS: a grow outside TreeSeats, records kept; the library check (key values, every node) decides.
+   MUT_NOCHECK: records kept and no check (review F2).
+   SC_P2: a removal through node 2 (N removed) after the grow and before the late join (V84 second case).
+   phases (default): 0 p1 E1 keying; 1 p2 E2 N joins leaf1; 2 p3 E3 grow; 3 p4 E4 L joins; 4 p5 E5 L removed.
+   phases (SC_P2):   0..2 as above; 3 p4 E4 N removed; 4 p5 E5 L joins; 5 p6 E6 L removed. *)
+
+#include "ktk.pvh"
+
+#ifdef NOPHASE
+#define PHASE(n)
+#else
+#define PHASE(n) phase n;
+#endif
+
+free skT: skey [private].
+free skO: skey [private].
+free R1, R2, R3, R4, R5, R6: key [private].
+free kA, kN, k3g, k3j, k3r, k2n, kL: key [private].
+free rnd1, rnd2, rnd3, rnd4, rnd5, rnd6: bitstring [private].
+free msg1, msg2, msg3, msg4, msg5, msg6: bitstring [private].
+free pwL: channel [private].
+free xA, xN: xsk [private].
+free skMcA, skMcN: skey [private].
+free nA, nN, pid1, pid2, pid3, pid4, pid5, pid6: bitstring.
+
+#ifdef SC_P2
+#define RJ R5
+#define RRM R6
+#define MRM msg6
+#define RNDRM rnd6
+#define eR e6
+#else
+#define RJ R4
+#define RRM R5
+#define MRM msg5
+#define RNDRM rnd5
+#define eR e5
+#endif
+
+(* O-5 b: is any held node key equal to a listed root, both ticked to the packet period *)
+letfun held6(x: key, a: key, b: key, c3: key, d: key, e: key, f: key) =
+  (x = a) || (x = b) || (x = c3) || (x = d) || (x = e) || (x = f).
+
+let LateServe(withlist: bool, lk: key, k3n: key, rr: key, er: bitstring, ras: key, entries: bitstring) =
+  !in(pwL, m: bitstring);
+  let (=L_tj, rq: bitstring, sg: bitstring) = m in
+  let (=L_joinreq, =cid, mcpk: pkey, x: xpk, nn: bitstring) = rq in
+  if sverify(mcpk, rq, sg) = true then
+  let rh = reqhash(rq, sg) in
+  let pkt = (v1, cid, leaf2, er, d2, lk, k3n, rr, ras, rh) in
+  event KeeperBuiltPacket(rh, er, lk);
+  new rnd: bitstring;
+  out(c, (L_tp, hpke(x, (L_joinpacket, cid, rh), (pkt, sign(skT, (L_joinpacketsig, pkt))), rnd)));
+  if withlist = true then
+  let body = (v1, cid, er, rh, aead(ltkey(lk, er, rh), (cid, er, rh), entries)) in
+  event KeeperBuiltList(rh, er, entries);
+  event KeeperServedList(rh);
+  out(c, (L_tl, (body, sign(skT, (L_latelistsig, body))))).
+
+let Keeper =
+  out(c, spk(skO));
+  let ts = (L_termstart, cid, t1, spk(skT)) in
+  event OwnerTermStart(spk(skT));
+  out(c, (ts, sign(skO, ts)));
+  (* ---- phase 0, p1: E1 first keying, depth 1, A at leaf0 (node 2), seat leaf1 (node 3) empty ---- *)
+  let S1 = saltof(R1, rnd1) in
+  let hd1 = hdr(kind3, zero32, p1, S1, R1, d1) in
+  event KeeperEpoch(e1, R1);
+  out(c, (hd1, sign(skT, (L_entry, e1, hd1))));
+  out(c, wrap(kA, S1, zero32, n2, R1));
+  let rqA = joinreq(skMcA, xpub(xA), nA) in
+  let sgA = sign(skMcA, rqA) in
+  let rhA = reqhash(rqA, sgA) in
+  let pktA = (v1, cid, leaf0, (e1, p1), d1, kA, R1, raseed(R1, S1), rhA) in
+  new ra: bitstring;
+  out(c, hpke(xpub(xA), (L_joinpacket, cid, rhA), (pktA, sign(skT, (L_joinpacketsig, pktA))), ra));
+  out(c, mkpost(R1, (e1, p1), pid1, msg1));
+  (* ---- phase 1, p2: E2 path rekey, N added into leaf1 (adds took the late seat) ---- *)
+  PHASE(1)
+  let S2 = saltof(R2, rnd2) in
+  let hd2 = hdr(kind1, e1, p2, S2, R2, d1) in
+  event KeeperEpoch(e2, R2);
+  out(c, (hd2, sign(skT, (L_entry, e2, hd2))));
+  out(c, wrap(tick(kA), S2, e1, n2, R2));
+  out(c, wrap(kN, S2, e1, n3, R2));
+  let rqN = joinreq(skMcN, xpub(xN), nN) in
+  let sgN = sign(skMcN, rqN) in
+  let rhN = reqhash(rqN, sgN) in
+  let pktN = (v1, cid, leaf1, (e2, p2), d1, kN, R2, raseed(R2, S2), rhN) in
+  new rn: bitstring;
+  out(c, hpke(xpub(xN), (L_joinpacket, cid, rhN), (pktN, sign(skT, (L_joinpacketsig, pktN))), rn));
+  out(c, mkpost(R2, (e2, p2), pid2, msg2));
+  (* ---- phase 2, p3: E3 grow at once (kind 4, depth 2): old root -> node 2, A -> node 4, N -> node 5 ---- *)
+  PHASE(2)
+  let S3 = saltof(R3, rnd3) in
+  let hd3 = hdr(kind4, e2, p3, S3, R3, d2) in
+  event KeeperEpoch(e3, R3);
+  out(c, (hd3, sign(skT, (L_entry, e3, hd3))));
+  out(c, wrap(tick(R2), S3, e2, n2, R3));
+  out(c, wrap(k3g, S3, e2, n3, R3));
+  out(c, mkpost(R3, (e3, p3), pid3, msg3));
+#ifdef SC_P2
+  (* ---- phase 3, p4: E4 path rekey, N removed: node 2 fresh, wrapped under A (node 4); node 3 empty ---- *)
+  PHASE(3)
+  let S4 = saltof(R4, rnd4) in
+  let hd4 = hdr(kind1, e3, p4, S4, R4, d2) in
+  event KeeperEpoch(e4, R4);
+  out(c, (hd4, sign(skT, (L_entry, e4, hd4))));
+  out(c, wrap(tick(tick(tick(kA))), S4, e3, n4, k2n));
+  out(c, wrap(k2n, S4, e3, n2, R4));
+  out(c, mkpost(R4, (e4, p4), pid4, msg4));
+  (* ---- phase 4, p5: E5 L joins leaf2 (node 6) ---- *)
+  PHASE(4)
+  let S5 = saltof(R5, rnd5) in
+  let hd5 = hdr(kind1, e4, p5, S5, R5, d2) in
+  let erJ = (e5, p5) in
+  let SJ = S5 in
+  event KeeperEpoch(e5, R5);
+  out(c, (hd5, sign(skT, (L_entry, e5, hd5))));
+  out(c, wrap(kL, S5, e4, n6, k3j));
+  let n2J = tick(k2n) in
+  out(c, wrap(n2J, S5, e4, n2, R5));
+  out(c, wrap(k3j, S5, e4, n3, R5));
+  out(c, mkpost(R5, erJ, pid5, msg5));
+  let ents = ((e1, p1, kb(R1)), (e2, p2, kb(R2)), (e3, p3, kb(R3)), (e4, p4, kb(R4))) in
+  (* listed roots ticked to p5 against every held node key at p5: n1 R5, n2, n3 k3j, n4 A, n6 L (n5 vacated) *)
+  let liveroot = held6(tick(tick(tick(tick(R1)))), R5, n2J, k3j, tick(tick(tick(tick(kA)))), kL, kL)
+              || held6(tick(tick(tick(R2))), R5, n2J, k3j, tick(tick(tick(tick(kA)))), kL, kL)
+              || held6(tick(tick(R3)), R5, n2J, k3j, tick(tick(tick(tick(kA)))), kL, kL)
+              || held6(tick(R4), R5, n2J, k3j, tick(tick(tick(tick(kA)))), kL, kL) in
+  let eJ = e5 in
+#else
+  (* ---- phase 3, p4: E4 L joins leaf2 (node 6): node 6, node 3, node 1 fresh; node 2 still the old root ---- *)
+  PHASE(3)
+  let S4 = saltof(R4, rnd4) in
+  let hd4 = hdr(kind1, e3, p4, S4, R4, d2) in
+  let erJ = (e4, p4) in
+  let SJ = S4 in
+  event KeeperEpoch(e4, R4);
+  out(c, (hd4, sign(skT, (L_entry, e4, hd4))));
+  out(c, wrap(kL, S4, e3, n6, k3j));
+  let n2J = tick(tick(R2)) in
+  out(c, wrap(n2J, S4, e3, n2, R4));
+  out(c, wrap(k3j, S4, e3, n3, R4));
+  out(c, mkpost(R4, erJ, pid4, msg4));
+  let ents = ((e1, p1, kb(R1)), (e2, p2, kb(R2)), (e3, p3, kb(R3))) in
+  (* listed roots ticked to p4 against every held node key at p4: n1 R4, n2, n3 k3j, n4 A, n5 N, n6 L *)
+  let liveroot = held6(tick(tick(tick(R1))), R4, n2J, k3j, tick(tick(tick(kA))), tick(tick(kN)), kL)
+              || held6(tick(tick(R2)), R4, n2J, k3j, tick(tick(tick(kA))), tick(tick(kN)), kL)
+              || held6(tick(R3), R4, n2J, k3j, tick(tick(tick(kA))), tick(tick(kN)), kL) in
+  let eJ = e4 in
+#endif
+#ifdef KEEP_RECORDS
+#ifdef MUT_NOCHECK
+  let withlist = true in
+#else
+  let withlist = not(liveroot) in
+#endif
+#else
+  let withlist = false in                (* grow at once dropped the records: normal join *)
+#endif
+  (
+    LateServe(withlist, kL, k3j, RJ, erJ, raseed(RJ, SJ), ents)
+  | (
+    (* ---- next phase: L removed; node 3 has no member left: fresh, no wrap under it; root under node 2 ---- *)
+#ifdef SC_P2
+    PHASE(5)
+    let n2R = tick(tick(k2n)) in
+    let pR = p6 in
+#else
+    PHASE(4)
+    let n2R = tick(tick(tick(R2))) in
+    let pR = p5 in
+#endif
+    let SR = saltof(RRM, RNDRM) in
+    let hdR = hdr(kind1, eJ, pR, SR, RRM, d2) in
+    event KeeperEpoch(eR, RRM);
+    out(c, (hdR, sign(skT, (L_entry, eR, hdR))));
+    out(c, wrap(n2R, SR, eJ, n2, RRM));
+    out(c, mkpost(RRM, (eR, pR), pid6, MRM));
+    event Reached(pR)
+    )
+  ).
+
+query attacker(R1).
+query attacker(R2).
+query attacker(R3).
+query attacker(RJ).
+query attacker(RRM).
+query attacker(tick(RRM)).
+query attacker(hkdf(RRM, saltof(RRM, RNDRM), (L_readauth, cid))).
+query attacker(msg1).
+query attacker(msg3).
+query attacker(MRM).
+query p: bitstring; event(Reached(p)).
+query r: bitstring; event(KeeperServedList(r)).
+
+process
+#ifdef COMP_L
+  out(c, pwL);
+#endif
+  Keeper

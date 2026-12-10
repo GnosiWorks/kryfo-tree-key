@@ -1,0 +1,274 @@
+{
+ "impls": {
+  "go-std": "crypto/hpke, go1.26.9",
+  "go-hand": "crypto/mlkem + mlkemtest, crypto/ecdh, crypto/sha3, crypto/hkdf, go1.26.9",
+  "openssl": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026); python 3.14.4 hashlib/hmac; cryptography (aes-gcm)",
+  "rust-hpke": "hpke 0.15.2 XWingRejectNonContrib (x-wing 0.1.1, ml-kem 0.3.4, x25519-dalek 3.0.0, aes-gcm 0.11.1)"
+ },
+ "pk_sha256": {
+  "go-std": "c9a3565ffde4f72b51661be391ee13e46378d7f06dd5c8bf5af9d2cfb5b8336b",
+  "go-hand": "c9a3565ffde4f72b51661be391ee13e46378d7f06dd5c8bf5af9d2cfb5b8336b",
+  "openssl": "c9a3565ffde4f72b51661be391ee13e46378d7f06dd5c8bf5af9d2cfb5b8336b",
+  "rust-hpke": "c9a3565ffde4f72b51661be391ee13e46378d7f06dd5c8bf5af9d2cfb5b8336b"
+ },
+ "cases": {
+  "v18": {
+   "enc": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "67eb40cd5d72deddbbfb5a6ff826a776b53e4406d46caea66412ebe1bbf6c5fb"
+   },
+   "ss": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "9ef8c4373f751b482022f88f3e8cceeb4815a3c1afbc784324ac9eeb50932023"
+   },
+   "ct": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "6241770ac69a0b96cbc8e4eb92a3e78e49c8812411719bf02379bb27b4c63bd99525fa7e"
+   },
+   "key": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "6d0132d1281b2b81f51f695ff5f6734a668ade427f0ecb8d9a97ad78b70a6bed"
+   },
+   "nonce": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "099285e0cd746bb46d68fd7b"
+   }
+  },
+  "door": {
+   "enc": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "ebcfb2a60baa090667341d98358daf64dffde9a807a60343a8b8f77b7c556d0d"
+   },
+   "ss": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "ea3baafdc30dd04b4638d45f6cbe38531300711641221df7573ce0f53a3dfd18"
+   },
+   "ct": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "cd53980c53ef02a04eceb4ad452c7b301b6d1b6ec8e302ecb6d56a9980748a80f69788d6"
+   },
+   "key": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "19d60b162b1fca598a66087ba8ed64b8ed65ee77eb5269bfd0776d44fd83ca6c"
+   },
+   "nonce": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "d244e489121748b93a798c29"
+   }
+  },
+  "join packet": {
+   "enc": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "7d9a2150875d8160987346967255bb219605f6e0e1afceb6382fbe0be8550baa"
+   },
+   "ss": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "c3f514fd91b1cdc3e17fa62e7bb52585ade0d9259d932da0e51d0250cb07d824"
+   },
+   "ct": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "0f1d0f45cb49084093b368857b1d5b6570aed134ef634552a6298b6cbf2ed8a5aca6b576"
+   },
+   "key": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "8921e047571059735031f87d7d967401b3f14912648010b191ec21e60a1b1ec2"
+   },
+   "nonce": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "141c2242f0b0edc21cbbfa93"
+   }
+  },
+  "rebuild key": {
+   "enc": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "25fdcbde9759515f1241486b254625c5b9ef0bdb0b17daa48cd928136b7d8aa8"
+   },
+   "ss": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "555e922cedd343aed044fe63420b4b7a150a0d8169c0520fd9344b6ae10cdc42"
+   },
+   "ct": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "go-std",
+     "openssl",
+     "rust-hpke"
+    ],
+    "value": "8f8f8b3ff476bce695e98abc3f4f58640b25960b61019b0c59f31007d2018b4729768a11"
+   },
+   "key": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "b3196a9cc761fc009a02fb08fbda10f2873f9407f3bcc46376af40e92be2334e"
+   },
+   "nonce": {
+    "equal": true,
+    "by": [
+     "go-hand",
+     "openssl"
+    ],
+    "value": "7c53b6f6931ee2e42d802ba1"
+   }
+  }
+ },
+ "low_order": {
+  "go-std": {
+   "refused": 14,
+   "of": 14,
+   "errors": [
+    "crypto/ecdh: bad X25519 remote ECDH input: low order point"
+   ]
+  },
+  "go-hand": {
+   "refused": 14,
+   "of": 14,
+   "errors": [
+    "crypto/ecdh: bad X25519 remote ECDH input: low order point"
+   ]
+  },
+  "openssl": {
+   "refused": 14,
+   "of": 14,
+   "errors": [
+    "openssl x25519 derive: 40170F508C7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 4047F776BB7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 406777A7927F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 4067BF14227F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40774BD3677F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 4087486A8D7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40879467F47F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 4087D82B7A7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40B7E61EAB7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40C745D8FB7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40C7E480617F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40D72C51467F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40E7C05E2D7F0000:error:1C8000A4:Provider routines:ossl_ec",
+    "openssl x25519 derive: 40F77826947F0000:error:1C8000A4:Provider routines:ossl_ec"
+   ]
+  },
+  "rust-hpke": {
+   "refused": 14,
+   "of": 14,
+   "errors": [
+    "DecapError"
+   ]
+  },
+  "rust-hpke plain XWing": {
+   "refused": 0,
+   "of": 14
+  }
+ },
+ "opened": {
+  "go-std": {
+   "ok": 16,
+   "of": 16
+  },
+  "go-hand": {
+   "ok": 16,
+   "of": 16
+  },
+  "openssl": {
+   "ok": 16,
+   "of": 16
+  },
+  "rust-hpke": {
+   "ok": 16,
+   "of": 16
+  }
+ },
+ "ok": true
+}

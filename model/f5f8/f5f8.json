@@ -1,0 +1,724 @@
+{
+ "about": {
+  "value": "V75 to V78 (spec 0.2 draft 8, Amendments 41 to 44), from the chain model's round 2 traces. V75 and V76 are repair scenarios as repair.json's; V77 and V78 restate bans and lifts in days.py's order and check the door: a join refused when its key is a line head in the ban set (kind 1 or 2), a rollover when its old key is one or is in the removed set",
+  "source": "script: f5f8.py on repair.py and days.py, written from the spec text"
+ },
+ "V75_repair_period": {
+  "value": {
+   "cid": "92eac5c1b83d1111106995553bcdb78d5c4c5b11f8d5e9a4cdf97d396da52b39",
+   "depth": 2,
+   "history": false,
+   "mode": "public",
+   "pre": [
+    {
+     "op": "rebuild",
+     "period": 0,
+     "leaves": [
+      0,
+      1,
+      2
+     ],
+     "fresh keys": [
+      "016d8ea08cae3f9fc1940fa691244e11807402de816f9c2e79d4c97a74e0992b",
+      "30e714727b551995760703955bf5d261a56c3c6cd149a0d8d50bc294d4e13ccd",
+      "9b32228430b123ec1babd20daad3d397084e4d3bb0cdec3bb5a2a9d097958a5f",
+      "5d1eb5398c6b398c9a520b685e70a5421a1d974c0bb26dd4396bae50b5fdecaf",
+      "c298ab216a9472cec4b005c212328e091e58838cebbcc7412fc8c8514def0b7c",
+      "cd6f1dfd33e8333eab0632df341c8a2ca917b95c4d67e56408fadc5804146e72",
+      "9ca5ef60290b9b18125fb9577b01f0050d8c7b3beb616bb6b39360d7a4e6ce13"
+     ],
+     "display epoch number": 1,
+     "epoch id (fixed input)": "98697e7209f64605cf2330b8c36f90d7f2b2f88dd81dc2a91edef38f29d962f4",
+     "content key": "db73b5c560538389d94808daa0f661a8c28313650d8748603ef583224f7b58c1",
+     "rekey": {
+      "kind": 3,
+      "period": 0,
+      "prev": "ab0398bdd87c6f0068e3c36070e29d3efc09666ea6014f3593b6c51f8b392e4a",
+      "caller salt": "fc767f75ba129b9fd6e8c084d1e8122e",
+      "salt S": "1bfda7b11796ac4a851edbddcac93896",
+      "depth": 2,
+      "wrap items": [
+       "000000027ccaaf119fe24c8b40381200bd8eaf76ee554ac704590ae5a53d8ef78a095ae9654de6006c0b70bc75f8aadf4c4b0149",
+       "00000003511dd6aaccc434671aacf4c4246c57c900ee8960e12d5e0536efa51dd6d89799bf14e0112a1aa2021b4a50ba7e16e25c",
+       "00000004a723836df0455fed3551a1a667e8205d3e48ddbd64069ed0440bfcc9b6f8c5dd1b9c4be77896a40bae32cd6a68139e01",
+       "0000000514c19175f1de02da3647f1da851a4e6999c86a060dbb2b4e9dde4603b48f378523b92ee97acb3b2e887832c8043d2da5",
+       "0000000675b845730ce5276cc127aae892237e5eea3976952033993bc47209e6713b1586056639bddc4816c76427245f73301c5b",
+       "00000007ebe305c6ec3333e16f2da63e390f8b3f578319023143d666468f9bde1d3553cce93a78851c68439f6c48d9c1b9c2dcc1"
+      ],
+      "parts": [
+       {
+        "bucket": 255,
+        "index": 0,
+        "count": 1,
+        "items": "000000027ccaaf119fe24c8b40381200bd8eaf76ee554ac704590ae5a53d8ef78a095ae9654de6006c0b70bc75f8aadf4c4b014900000003511dd6aaccc434671aacf4c4246c57c900ee8960e12d5e0536efa51dd6d89799bf14e0112a1aa2021b4a50ba7e16e25c00000004a723836df0455fed3551a1a667e8205d3e48ddbd64069ed0440bfcc9b6f8c5dd1b9c4be77896a40bae32cd6a68139e010000000514c19175f1de02da3647f1da851a4e6999c86a060dbb2b4e9dde4603b48f378523b92ee97acb3b2e887832c8043d2da50000000675b845730ce5276cc127aae892237e5eea3976952033993bc47209e6713b1586056639bddc4816c76427245f73301c5b00000007ebe305c6ec3333e16f2da63e390f8b3f578319023143d666468f9bde1d3553cce93a78851c68439f6c48d9c1b9c2dcc1"
+       }
+      ],
+      "parts root": "ca41b947250ff24638f08d055b6f961d59f9e82a309485e1abc78511e4eb117c",
+      "root": "b089dd641ac70939dc3fe032b3c4bc9c05150c60a86addf846904e19917dd20e",
+      "KCV": "0e4830d8a4a14d96097ae3eae7aed53c",
+      "read-auth seed": "66d7d30ecc51e974a6e7ca5e3366d12f7bf1a7123f0d5d3ff3e3f2a21ffbac92",
+      "history secret": "c2af516133b287c8c036999ffadf68ecd00341e941034157ca15b8e5c6a2fedd",
+      "history link": "",
+      "body": "1bfda7b11796ac4a851edbddcac93896030000000102000000060001ca41b947250ff24638f08d055b6f961d59f9e82a309485e1abc78511e4eb117cabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9ca0e4830d8a4a14d96097ae3eae7aed53c00"
+     }
+    }
+   ],
+   "branches": {
+    "A": [
+     {
+      "op": "remove",
+      "period": 1,
+      "leaves": [
+       0
+      ],
+      "joins": [],
+      "fresh nodes": [
+       1,
+       2
+      ],
+      "fresh keys": [
+       "1bf716a281b711ef5b6228087866a3165061f71bd6d7469fc3308914b45e84a4",
+       "ccc95d2d67af21bf252d0daddd9fb9a0fa63f3efd63b188eb22a30eee8018c85"
+      ],
+      "leaf keys": [],
+      "display epoch number": 2,
+      "epoch id (fixed input)": "b98021c00342068e16345adca653b81ab2b316dba7448610d3cdf9e67b0ecb9f",
+      "content key": "41a566718cad7e1b5d29af764f917695f677517046f42cf588e85cb4eb70367f",
+      "rekey": {
+       "kind": 1,
+       "period": 1,
+       "prev": "904e6a0952d70e3fda8b774cd28d0d7c2fe1261f7fa644d15559f1c84327be76",
+       "caller salt": "785e1a284495359a0a48cb2a069a6c76",
+       "salt S": "d5f1ece236b446e639b2465ee7579f07",
+       "depth": 2,
+       "wrap items": [
+        "00000002cde6b8bfaf9dd8a296418595ed02226a5ba3e93f39f9b2c5ad856570f96beb281c0786938239d6be7e3d1f24250256af",
+        "000000039a3696d5805024e510e1f18fed6e3f59a73290db8e2fabd5756d48f26f7a1e904b81b251d012a7d9da7d249157be783c",
+        "000000054eaeb5fd05d4fbe4b57c47db21c974ea4ed52a249f7d4697feb02cc49c0709979869d27efff424a11cff86d5469087cf"
+       ],
+       "parts": [
+        {
+         "bucket": 255,
+         "index": 0,
+         "count": 1,
+         "items": "00000002cde6b8bfaf9dd8a296418595ed02226a5ba3e93f39f9b2c5ad856570f96beb281c0786938239d6be7e3d1f24250256af000000039a3696d5805024e510e1f18fed6e3f59a73290db8e2fabd5756d48f26f7a1e904b81b251d012a7d9da7d249157be783c000000054eaeb5fd05d4fbe4b57c47db21c974ea4ed52a249f7d4697feb02cc49c0709979869d27efff424a11cff86d5469087cf"
+        }
+       ],
+       "parts root": "e1b0010c991b2d9cd6fa64cb2ce279e8b1d500c82bc0ff6539d39b5989fe5937",
+       "root": "0c3044753c4243c7c1eca6196e1f4b859a411b803fe6b6216062cb95f18b1b6f",
+       "KCV": "f69404a4ac7feeb92dd153eea11509f2",
+       "read-auth seed": "6c7d22ce9cc1837b3b674e2046ee6e9b08265ba711ee6f07b9c35e53c0533b00",
+       "history secret": "24bfcb281b9cba817468c2dd8c21c968cf17cda33b2574da613b95b8c99f0d66",
+       "history link": "",
+       "body": "d5f1ece236b446e639b2465ee7579f07010000000202000000030001e1b0010c991b2d9cd6fa64cb2ce279e8b1d500c82bc0ff6539d39b5989fe5937abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9caf69404a4ac7feeb92dd153eea11509f200"
+      }
+     }
+    ]
+   },
+   "base display epoch": 1,
+   "base back (content key, history secret)": null,
+   "repair": {
+    "period": 1,
+    "removed": [
+     0
+    ],
+    "joined": [],
+    "fresh keys": [
+     "8a585560645cd66286e37991fd8217d71ed3073341b07c8dcad2694b4742cf02",
+     "c752c085310a901cd014cc52a5a24a8b9dc9512c168203d6065b137b5836fabb"
+    ],
+    "display epoch number": 2,
+    "epoch id (fixed input)": "707a9ac3155c07119a578e4336dae78604fc9ac66ff256b2c8fc9f234d99b42e",
+    "content key": "ec706ffc7b5a62f556788d855bab5185ba1f5ad814ea491d254f0fbeb5aaa41f",
+    "voided epochs (id, content key, history secret)": [
+     [
+      "b98021c00342068e16345adca653b81ab2b316dba7448610d3cdf9e67b0ecb9f",
+      "41a566718cad7e1b5d29af764f917695f677517046f42cf588e85cb4eb70367f",
+      "24bfcb281b9cba817468c2dd8c21c968cf17cda33b2574da613b95b8c99f0d66"
+     ]
+    ],
+    "rekey": {
+     "kind": 2,
+     "period": 1,
+     "prev": "bc74cd93d7b7e5ddac788e802070907a888e60b32a9fb87c8f1750ee32e935e9",
+     "caller salt": "7ebafadc5837d8c334aeeebb11c9e767",
+     "salt S": "b7599d33fe9c0f8202771e57ac122e6b",
+     "depth": 2,
+     "wrap items": [
+      "00000002ad5ce384ef121b8f9ca2312be6021c1e0034a06dd7cf3c9a2dad124f2633c67f4d4578bfb60ca3a2e4a09d15d8965d0888442c36",
+      "0000000398f956a21f3e66bb8ddfc416bf5b5ec312b95a48e5b1752285aac51aff7989f436c64776faa6d375a00a1f217aa682d44fc90997",
+      "00000005ad1541db094fe69b17a3ca4fdd52cfcee8865f91fb959149b4de57413d86d3a5a94491038b915ef80d28f3e55ab2ccf79244bf3e"
+     ],
+     "parts": [
+      {
+       "type": 1,
+       "bucket": 255,
+       "index": 0,
+       "count": 1,
+       "items": "00000002ad5ce384ef121b8f9ca2312be6021c1e0034a06dd7cf3c9a2dad124f2633c67f4d4578bfb60ca3a2e4a09d15d8965d0888442c360000000398f956a21f3e66bb8ddfc416bf5b5ec312b95a48e5b1752285aac51aff7989f436c64776faa6d375a00a1f217aa682d44fc9099700000005ad1541db094fe69b17a3ca4fdd52cfcee8865f91fb959149b4de57413d86d3a5a94491038b915ef80d28f3e55ab2ccf79244bf3e"
+      }
+     ],
+     "parts root": "b093f87797be2e26767f6a47cfee6ee2475a65d40bf104def81797a7a5f68a98",
+     "root": "c31965f6675ac5e1b3463beb2b0eeb7e0c6a4a64a065d158259d2941b5098e21",
+     "KCV": "bca698770f40791454b1fdace2322033",
+     "read-auth seed": "d7fb93bfc3073f089d4ea28fccfd4f8f9aa6ce317551f0ff0f70f3ccf2a72da0",
+     "history secret": "ff14c5d76bb9af1b5f66955a0e25e5d04dce1eada682fd14e3e0e49b7b85237f",
+     "history link": "",
+     "body": "b7599d33fe9c0f8202771e57ac122e6b020000000202000000030001b093f87797be2e26767f6a47cfee6ee2475a65d40bf104def81797a7a5f68a98abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cabca698770f40791454b1fdace232203300",
+     "fresh nodes": [
+      1,
+      2
+     ],
+     "held versions (child, key)": [
+      [
+       3,
+       "f11c7227030f6da1e44e6affb5ff9211e2dc46ad9687a6e2e47aa81819ddcc25"
+      ],
+      [
+       5,
+       "184640bcc7953a81b94cce2f7116401eee8a2b8141e936fa0fc60fad00dbe347"
+      ]
+     ],
+     "op": "5f0a40c633c0be29a6c108ed776634e0205a395d8669d831808ee6d52beed234",
+     "voided epoch link items": [],
+     "leaf list": ""
+    }
+   },
+   "holders": [
+    {
+     "leaf": 0,
+     "held at": 0,
+     "keys": [
+      "18d6c66586c9f742e045f315cf7143579a71c306bd686eba5c33c1ffc6be36db",
+      "4969735eef2362e55fc9541d667ddb3081d2cd1ad254f163899a3c9074acc0f1",
+      "b089dd641ac70939dc3fe032b3c4bc9c05150c60a86addf846904e19917dd20e"
+     ],
+     "opens": false
+    },
+    {
+     "leaf": 1,
+     "held at": 0,
+     "keys": [
+      "5f71ec558612a18db47539400f7ad41092dab32707b45b4a0cd00ee18f10b59f",
+      "4969735eef2362e55fc9541d667ddb3081d2cd1ad254f163899a3c9074acc0f1",
+      "b089dd641ac70939dc3fe032b3c4bc9c05150c60a86addf846904e19917dd20e"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 2,
+     "held at": 0,
+     "keys": [
+      "d8058552eea21b79e178f29287b7bab93ee0c8241d0f4639b0e4d6d8ac9a5f6a",
+      "76947b0925688b38925718785b4988c373eb6108d6703aa43e01cf6c495af7bb",
+      "b089dd641ac70939dc3fe032b3c4bc9c05150c60a86addf846904e19917dd20e"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 1,
+     "held at": 1,
+     "keys": [
+      "184640bcc7953a81b94cce2f7116401eee8a2b8141e936fa0fc60fad00dbe347",
+      "769d2bee9aa2fb984f976f9823a478d0b4dda521c1b2724737c9e428e954aba1",
+      "0c3044753c4243c7c1eca6196e1f4b859a411b803fe6b6216062cb95f18b1b6f"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 2,
+     "held at": 1,
+     "keys": [
+      "c374d206039ed3a55043f40bac1910b9497eac9c62bcc13da9634851b663fe09",
+      "f11c7227030f6da1e44e6affb5ff9211e2dc46ad9687a6e2e47aa81819ddcc25",
+      "0c3044753c4243c7c1eca6196e1f4b859a411b803fe6b6216062cb95f18b1b6f"
+     ],
+     "opens": true
+    }
+   ],
+   "members after": {
+    "1": [
+     "184640bcc7953a81b94cce2f7116401eee8a2b8141e936fa0fc60fad00dbe347",
+     "28b0a48991c69d253c1bf574d2661e4bae78e96a5b8972fbb37b759101971fe8",
+     "c31965f6675ac5e1b3463beb2b0eeb7e0c6a4a64a065d158259d2941b5098e21"
+    ],
+    "2": [
+     "c374d206039ed3a55043f40bac1910b9497eac9c62bcc13da9634851b663fe09",
+     "f11c7227030f6da1e44e6affb5ff9211e2dc46ad9687a6e2e47aa81819ddcc25",
+     "c31965f6675ac5e1b3463beb2b0eeb7e0c6a4a64a065d158259d2941b5098e21"
+    ]
+   },
+   "stamp": {
+    "now": 100,
+    "P": 300,
+    "start period": 0,
+    "D": 10800,
+    "branches (entry time, period)": [
+     [
+      [
+       350,
+       1
+      ]
+     ],
+     [
+      [
+       10901,
+       40
+      ]
+     ]
+    ],
+    "kept": [
+     1,
+     0
+    ],
+    "period": 1,
+    "time": 300,
+    "old stamp period (5.6, the start's)": 0,
+    "repair at the old stamp": "refused: Period (20) by the core; members at period 1 refuse it (20) and never step"
+   }
+  },
+  "source": "script"
+ },
+ "V76_lifted_ban_pending": {
+  "value": {
+   "cid": "92eac5c1b83d1111106995553bcdb78d5c4c5b11f8d5e9a4cdf97d396da52b39",
+   "depth": 2,
+   "history": false,
+   "mode": "public",
+   "pre": [
+    {
+     "op": "rebuild",
+     "period": 0,
+     "leaves": [
+      0,
+      1,
+      2
+     ],
+     "fresh keys": [
+      "2bd096b15161c4a59af043a728115dfd25891ab2e0d3cf9d0cf5535414423e0f",
+      "9fce8924699d533653892f2ce7e4f0dd7f4a4a4e7f93d6cf3126cfeb0c16d84e",
+      "ad216ea675d504dbadeda687424e1e2d33842447ece367ada4c1a71cb4c2bf04",
+      "55c8f76da19040cfca7dc74a2d35c37e4e6643517a7235ceba72704573458073",
+      "8212390136f89d3ef10db4ffec950f97f8451a97018e08416dcf5716969e0fa4",
+      "f5c1dc3eb2ab5a37b3c21dbd8e271593930fe2f4db4822c6e0e7c868470b0e95",
+      "a236a9d8c2d495a534f604aa82c5761f123fe5b9f45054920a70eded65d7c1ab"
+     ],
+     "display epoch number": 1,
+     "epoch id (fixed input)": "6370d0d24726a67e0b52926266a5586a33567c8c6bbf38ce5bbea1cabb5af8de",
+     "content key": "1af01782a283a867ac33e27b29c6b7877c881082c4fd71ced964320c7139a256",
+     "rekey": {
+      "kind": 3,
+      "period": 0,
+      "prev": "8dbcf8e97e6e64bef9806b0b325a70846281213e4d5b43d2efd6cfbada608fb5",
+      "caller salt": "b2ac0f948890d79daee81dd48d83dead",
+      "salt S": "4166160e4e2c57353b58d053bdeb12c3",
+      "depth": 2,
+      "wrap items": [
+       "000000022114a65de597e2a8066b1a251eea5ffa90e0db3166c09db4454a6df1589076b4f94d34ef465aeb37aad966c15060991a",
+       "000000032245c70302160f14636e2cc00f6886fc445ec9e9f5311ec14711585c1aeb9431939df472cc0134d26d97efd51a20e762",
+       "00000004a4c94e761650c7e9a54e2d49f0ad5f375448d7bed3531ea6a2a11f580a4b269c0fc06b18411c9e12310c64e8d4dacdc6",
+       "00000005bfaaac38db7a084c35a09cadcc1661bf59b60d05a436aa183e5bb41c7725e5b398bf8576d9d5ad4cd0342bff49063464",
+       "00000006814614661562da9385c8b08113fd2157d5a04dad9178ea61f2a38d8587cb48ee595ebd0713cbbad9c331df0469d5c8e6",
+       "00000007e026802c2dfd29ce27946646085fc5020b818ff714fe6ad79c64271c5ed22234b1b5d80a83da7057da920bb5cc81a979"
+      ],
+      "parts": [
+       {
+        "bucket": 255,
+        "index": 0,
+        "count": 1,
+        "items": "000000022114a65de597e2a8066b1a251eea5ffa90e0db3166c09db4454a6df1589076b4f94d34ef465aeb37aad966c15060991a000000032245c70302160f14636e2cc00f6886fc445ec9e9f5311ec14711585c1aeb9431939df472cc0134d26d97efd51a20e76200000004a4c94e761650c7e9a54e2d49f0ad5f375448d7bed3531ea6a2a11f580a4b269c0fc06b18411c9e12310c64e8d4dacdc600000005bfaaac38db7a084c35a09cadcc1661bf59b60d05a436aa183e5bb41c7725e5b398bf8576d9d5ad4cd0342bff4906346400000006814614661562da9385c8b08113fd2157d5a04dad9178ea61f2a38d8587cb48ee595ebd0713cbbad9c331df0469d5c8e600000007e026802c2dfd29ce27946646085fc5020b818ff714fe6ad79c64271c5ed22234b1b5d80a83da7057da920bb5cc81a979"
+       }
+      ],
+      "parts root": "62ffce8efc782f5ee9b1baa19a90cd80a5dab2c3a387e3a60cb9060343461e47",
+      "root": "048f8d905b1da57bfcfe09d79eb42c11c17948d1057d4d7991ac98a00f470454",
+      "KCV": "4712c7194368f8e63906177e37474646",
+      "read-auth seed": "8ae7c42bedac6cc5a3f2ecbffec977db349d1929ad5f34e753ceae3712ab562e",
+      "history secret": "75c17f35f3bd81fc77cf074fc67ee6c031df5c1a0d13af309241f948fb13d986",
+      "history link": "",
+      "body": "4166160e4e2c57353b58d053bdeb12c303000000010200000006000162ffce8efc782f5ee9b1baa19a90cd80a5dab2c3a387e3a60cb9060343461e47abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9ca4712c7194368f8e63906177e3747464600"
+     }
+    }
+   ],
+   "branches": {
+    "A": [
+     {
+      "op": "remove",
+      "period": 1,
+      "leaves": [
+       1
+      ],
+      "joins": [],
+      "fresh nodes": [
+       1,
+       2
+      ],
+      "fresh keys": [
+       "8cd496c697a238963d98feb1614e475f0450c8f7b059892e2b3eb989bce1c5eb",
+       "cecdc3bbabc2a75e91f1707486cf5aff8a6004d7013a0260a84c1aceb24d7082"
+      ],
+      "leaf keys": [],
+      "display epoch number": 2,
+      "epoch id (fixed input)": "4ceaa2e3a4b20cdebbeae7ae22e4d6a3007d97e8f66a9006c989a6c276248796",
+      "content key": "95586ec324fa9a2a1db2493eac3aec431146b2fc2dd2e395be78c593a30aec13",
+      "rekey": {
+       "kind": 1,
+       "period": 1,
+       "prev": "ce9e04dce70f1e5e12331b2b5761cede25f588cd90016f820d53e4a119edfd58",
+       "caller salt": "70bd9c36e972f9faf7e5c889a62246be",
+       "salt S": "477922393022c6a87684b90155181fcb",
+       "depth": 2,
+       "wrap items": [
+        "00000002819362babfb0509b878d18191fc9bcdb9731a9b6668cd091bcf31f7778cdf7075cd7a41fa1b00684c2b567a7d2a037eb",
+        "00000003b63b448c4e827fa221aca90ee3177eff924830a0ac369860ceb58466f55e969ababa0d3b031d25ba39c6767811c4890b",
+        "00000004d3a19d69f42abed8598f88915c067eb4e2e0a6b52059836e723f978645618224c5b3d7d3a8b536cd506a9f8c7766fbc0"
+       ],
+       "parts": [
+        {
+         "bucket": 255,
+         "index": 0,
+         "count": 1,
+         "items": "00000002819362babfb0509b878d18191fc9bcdb9731a9b6668cd091bcf31f7778cdf7075cd7a41fa1b00684c2b567a7d2a037eb00000003b63b448c4e827fa221aca90ee3177eff924830a0ac369860ceb58466f55e969ababa0d3b031d25ba39c6767811c4890b00000004d3a19d69f42abed8598f88915c067eb4e2e0a6b52059836e723f978645618224c5b3d7d3a8b536cd506a9f8c7766fbc0"
+        }
+       ],
+       "parts root": "194cb92cb6eefae2af5d7dee37d8e6e9c23b1f68775631400b7c0c0100f3454f",
+       "root": "33825bb680fc17ef3ba9f55b5c45b871628223d6e27857abfe4cfdfc1b323edf",
+       "KCV": "a1845d8fd93335879cdc8a575c534b30",
+       "read-auth seed": "8ebaa11bc1bccc47dd68dafa6b558c486a1f6d961c78ba3bed85ad05dc5356d2",
+       "history secret": "8431b261d7f56fcb941671a053cc039a8754570a8d79208f8e5c062d2190ae51",
+       "history link": "",
+       "body": "477922393022c6a87684b90155181fcb010000000202000000030001194cb92cb6eefae2af5d7dee37d8e6e9c23b1f68775631400b7c0c0100f3454fabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9caa1845d8fd93335879cdc8a575c534b3000"
+      }
+     }
+    ]
+   },
+   "base display epoch": 1,
+   "base back (content key, history secret)": null,
+   "repair": {
+    "period": 1,
+    "removed": [
+     1
+    ],
+    "joined": [],
+    "fresh keys": [
+     "b6f89a36f08974559912df117aea990c1d0c11f01db901f93f1f36df6b4c7cdf",
+     "8a8942d5859ec4bd8d1b1206cda6b602d37a3cb9e3f4d13a1d3a03e50374b9f9"
+    ],
+    "display epoch number": 2,
+    "epoch id (fixed input)": "2016ed24fa9c4fa5862819180bd9bfb2139ea405c8d6fb661a254b3998266e79",
+    "content key": "00d1b3376eb9a03ecd9e5e793d872253948f616d08bce5b7016abecabad66c11",
+    "voided epochs (id, content key, history secret)": [
+     [
+      "4ceaa2e3a4b20cdebbeae7ae22e4d6a3007d97e8f66a9006c989a6c276248796",
+      "95586ec324fa9a2a1db2493eac3aec431146b2fc2dd2e395be78c593a30aec13",
+      "8431b261d7f56fcb941671a053cc039a8754570a8d79208f8e5c062d2190ae51"
+     ]
+    ],
+    "rekey": {
+     "kind": 2,
+     "period": 1,
+     "prev": "bcb5b2347f5e7d819bc3f519196480c9fe6664959e962b1eda073e605228c8fd",
+     "caller salt": "19fdb65a921b5a19407461d2257f60b5",
+     "salt S": "7a36de29cf517bdb60224804545e91a7",
+     "depth": 2,
+     "wrap items": [
+      "0000000257df0aa28be8e0479190533d2cfb1ea7dd59fbc1e4f701db45b0aa0e5c10ad5771240e5879b829fb79d363d254d2a5fc5a66a6d1",
+      "000000034a83f9a1830e056a2316033a2c2050541514df7f1a638fb06b1e93d180995753ab2bcf3feedf62896e2b7489a5e3c27591f3bd3b",
+      "000000044d6777a97147231503bda5d749d668f11480f78b4cc5f897ad15c9ca5d1cb6dabb0b794a5f8dc01964de913e226fec18728fcf5d"
+     ],
+     "parts": [
+      {
+       "type": 1,
+       "bucket": 255,
+       "index": 0,
+       "count": 1,
+       "items": "0000000257df0aa28be8e0479190533d2cfb1ea7dd59fbc1e4f701db45b0aa0e5c10ad5771240e5879b829fb79d363d254d2a5fc5a66a6d1000000034a83f9a1830e056a2316033a2c2050541514df7f1a638fb06b1e93d180995753ab2bcf3feedf62896e2b7489a5e3c27591f3bd3b000000044d6777a97147231503bda5d749d668f11480f78b4cc5f897ad15c9ca5d1cb6dabb0b794a5f8dc01964de913e226fec18728fcf5d"
+      }
+     ],
+     "parts root": "b6422aa6dc4afc26ac4a3b617efe8fbec265e975a67eaee0160a197702714848",
+     "root": "ecb7005f73425840424371c41bcb625f0de0835f3088cd33d453a26c1363853b",
+     "KCV": "3366932e4334a2b6bb385ff8bb67d376",
+     "read-auth seed": "f2c38b81e8dcf423b59cef393841da50955d7bc825537969ff85e32c5793ee76",
+     "history secret": "931501494fb159475e3c239d3e23b97ca957483c8ce6ebd6313c8114451d32cc",
+     "history link": "",
+     "body": "7a36de29cf517bdb60224804545e91a7020000000202000000030001b6422aa6dc4afc26ac4a3b617efe8fbec265e975a67eaee0160a197702714848abacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9ca3366932e4334a2b6bb385ff8bb67d37600",
+     "fresh nodes": [
+      1,
+      2
+     ],
+     "held versions (child, key)": [
+      [
+       3,
+       "76fb0a7d10f4c2287c7cb70e9e51105c4cfedfba2f59717b7eb3a814875e460d"
+      ],
+      [
+       4,
+       "5f2a155037ecb7238b931980f1f63982761974e4f1141a03000b9abc67e8074e"
+      ]
+     ],
+     "op": "3dcdf97a0fda7bba5e1b5c4670a1dfc12e4159c5234fcf84d4981d4776d44e95",
+     "voided epoch link items": [],
+     "leaf list": ""
+    }
+   },
+   "holders": [
+    {
+     "leaf": 0,
+     "held at": 0,
+     "keys": [
+      "2b74f3ca9469487918a69054faf0be3392ced5b4ec3940714dd7ee8ec969be66",
+      "270b131541241dc94a36d020e453b5b495f7e275de122924690bb7260ae06b89",
+      "048f8d905b1da57bfcfe09d79eb42c11c17948d1057d4d7991ac98a00f470454"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 1,
+     "held at": 0,
+     "keys": [
+      "f3da76ca6f9553919269fe4e8f33a3cbb2e006305c0a73c8bbf61034bab1c23c",
+      "270b131541241dc94a36d020e453b5b495f7e275de122924690bb7260ae06b89",
+      "048f8d905b1da57bfcfe09d79eb42c11c17948d1057d4d7991ac98a00f470454"
+     ],
+     "opens": false
+    },
+    {
+     "leaf": 2,
+     "held at": 0,
+     "keys": [
+      "ceb9d8f8ed4e3cda89a41e46342352743b3019f624789d17ef6edd110aa797f0",
+      "03d9cc7a70d4ce8b49825cacd7340fc81a26b9d6ecb0af7b2fb86a81fdcdef2b",
+      "048f8d905b1da57bfcfe09d79eb42c11c17948d1057d4d7991ac98a00f470454"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 0,
+     "held at": 1,
+     "keys": [
+      "5f2a155037ecb7238b931980f1f63982761974e4f1141a03000b9abc67e8074e",
+      "88a62a6f64c11b0807af9237dea3b2c65590d49013158e22df2fb2b6d729e73e",
+      "33825bb680fc17ef3ba9f55b5c45b871628223d6e27857abfe4cfdfc1b323edf"
+     ],
+     "opens": true
+    },
+    {
+     "leaf": 2,
+     "held at": 1,
+     "keys": [
+      "15c575800962cf32db12befbab4986f29f318f36d1c329aad67ac3c27e9d8cd5",
+      "76fb0a7d10f4c2287c7cb70e9e51105c4cfedfba2f59717b7eb3a814875e460d",
+      "33825bb680fc17ef3ba9f55b5c45b871628223d6e27857abfe4cfdfc1b323edf"
+     ],
+     "opens": true
+    }
+   ],
+   "members after": {
+    "0": [
+     "5f2a155037ecb7238b931980f1f63982761974e4f1141a03000b9abc67e8074e",
+     "b674a8ffe068c97fca9b8160a8c9eaadf2206e251280a91bd6a6791f09da40de",
+     "ecb7005f73425840424371c41bcb625f0de0835f3088cd33d453a26c1363853b"
+    ],
+    "2": [
+     "15c575800962cf32db12befbab4986f29f318f36d1c329aad67ac3c27e9d8cd5",
+     "76fb0a7d10f4c2287c7cb70e9e51105c4cfedfba2f59717b7eb3a814875e460d",
+     "ecb7005f73425840424371c41bcb625f0de0835f3088cd33d453a26c1363853b"
+    ]
+   },
+   "chain at the base": {
+    "cid": "8d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e",
+    "line heads (leaf)": {
+     "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b": 1
+    },
+    "requests": [
+     "01048d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13b808182838485868788898a8b8c8d8e8f900022000111d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b6d122dc75250974dfedb5777d77036102f76b497e9fb257947affe5777c5cbdbc664dcb2e9723142d1d62a184806fec4ba2af234c01c24c7b8572952808b030b",
+     "010a8d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13b9e82838485868788898a8b8c8d8e8f909100210111d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b3e843419e055d4a47dde81b4675754fce65d2229ac7891d96c38fb37d3bbfb5a83c88c7206495254c92eca2760c314ea10d9b109e2c2a0c9c0e0d001d7418907"
+    ],
+    "ban set at the base": [],
+    "ban set root at the base": "9dbabdbcb3ca47230d217d48f0cdca0f910a222110d6865e4139f3c44397fcc3",
+    "named lines (derived from the chain)": [
+     "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b"
+    ],
+    "pending leaves": [
+     1
+    ],
+    "pending from the ban set alone (the old reading)": [],
+    "removed set after": [
+     "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b"
+    ],
+    "removed set root after": "4e9815957ca92c77021d17d7fd92becccec82a692255f992544b63dadf8b96e3"
+   }
+  },
+  "source": "script"
+ },
+ "V77_voided_rollover": {
+  "value": {
+   "cid": "8d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e",
+   "line heads": {
+    "L1": "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b",
+    "L2": "8aa10476e8cee648bd759945a914af79f2cb41c3c536cccbb526d717e2dca217"
+   },
+   "line seeds": {
+    "L1": "7172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90",
+    "L2": "72737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f9091"
+   },
+   "cases": [
+    {
+     "name": "innocent rollover",
+     "branch B": {
+      "position": [
+       0,
+       2,
+       1
+      ],
+      "requests": [],
+      "then": "L1 rolls over (continuity entry, restated as the removal of its old leaf)"
+     },
+     "restate": [],
+     "ban set": [],
+     "ban set root": "9dbabdbcb3ca47230d217d48f0cdca0f910a222110d6865e4139f3c44397fcc3",
+     "removed set": [],
+     "removed set root": "1ba011cf2ed689b139444bc483625d0eb0e3ff3a980457f34f4d8019d3eb0906",
+     "rollover of L1 sent again": "taken",
+     "rollover of L2": "taken"
+    },
+    {
+     "name": "banned, then rolled over",
+     "branch B": {
+      "position": [
+       0,
+       2,
+       1
+      ],
+      "requests": [
+       "01048d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13be49192939495969798999a9b9c9d9e9fa00022000111d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b3289cdf504e4a6d7f8bf2be128fd6b14f45f125f2186d631deee1e0edb52cbc5da053276cf24c23315f85dc905ea27e6f76933c9b489aa92f271c9716cf9b003"
+      ],
+      "then": "L1 rolls over (continuity entry, restated as the removal of its old leaf)"
+     },
+     "restate": [
+      {
+       "branch": "B",
+       "position": [
+        0,
+        2,
+        1
+       ],
+       "index": 0,
+       "verdict": "applied"
+      }
+     ],
+     "ban set": [
+      "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b01"
+     ],
+     "ban set root": "22d91b042412587565994e585be3b4c535d02a41a5f90907e5004830d644bfa7",
+     "removed set": [
+      "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b"
+     ],
+     "removed set root": "4e9815957ca92c77021d17d7fd92becccec82a692255f992544b63dadf8b96e3",
+     "rollover of L1 sent again": "refused",
+     "rollover of L2": "taken"
+    },
+    {
+     "name": "banned and lifted, then rolled over",
+     "branch B": {
+      "position": [
+       0,
+       2,
+       1
+      ],
+      "requests": [
+       "01048d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13be492939495969798999a9b9c9d9e9fa0a10022000111d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5bbecd1d6026676b890f7cefe2fa69e5b9deefc2eafc1987ecf96fe45ab84fe427ecf5123103a7b18fdc1b242497c09c504ce7416991afa26b673dbebc2be21505",
+       "010a8d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13bee939495969798999a9b9c9d9e9fa0a1a200210111d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b0819abb2860e4a7355cf7261b74c398fcb660abc03a1db48b44bab570b1d9e0eb93bd63bddaf247a42e85e9157fb94714e0c6e7fc727bf2fc7b3d2386dde7609"
+      ],
+      "then": "L1 rolls over (continuity entry, restated as the removal of its old leaf)"
+     },
+     "restate": [
+      {
+       "branch": "B",
+       "position": [
+        0,
+        2,
+        1
+       ],
+       "index": 0,
+       "verdict": "applied"
+      },
+      {
+       "branch": "B",
+       "position": [
+        0,
+        2,
+        1
+       ],
+       "index": 1,
+       "verdict": "applied"
+      }
+     ],
+     "ban set": [],
+     "ban set root": "9dbabdbcb3ca47230d217d48f0cdca0f910a222110d6865e4139f3c44397fcc3",
+     "removed set": [
+      "11d624e49226d43c8c28e937f362640aaec1e00215fd6534b461118059220a5b"
+     ],
+     "removed set root": "4e9815957ca92c77021d17d7fd92becccec82a692255f992544b63dadf8b96e3",
+     "rollover of L1 sent again": "refused",
+     "rollover of L2": "taken"
+    }
+   ]
+  },
+  "source": "script"
+ },
+ "V78_newcomer_ban_door": {
+  "value": {
+   "cid": "8d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e",
+   "newcomer": {
+    "seed": "5742a2abd93fb59d2f78cfaf77e9ffcd39053a2b81d3a7c6d4a41aad2147c894",
+    "key": "7ff24bfccff2fe624f2a64c01f3dd8d1e7f9e980efc8e1cb97568e7ce1de2987",
+    "joined": "branch B, position (0, 2, 1)"
+   },
+   "branch B": {
+    "position": [
+     0,
+     2,
+     2
+    ],
+    "requests": [
+     "01048d95745b69610c6017f9acbe38232c38c0a66017b934e9f1726e611353b6ec8e0000000000010000000000000006efe83c389aec43d39e802fb55a63968412fd63583cda7bed40c79cd189b60385ac33e4c03f52bf4b000000006ab13c48a1a2a3a4a5a6a7a8a9aaabacadaeafb0002200017ff24bfccff2fe624f2a64c01f3dd8d1e7f9e980efc8e1cb97568e7ce1de2987b7cedda66acd4bada69ed1662e24b96698e8e606cad63b5baadd46cfee51f449e515f89134e5d7d48105518f260bbf3f480b736f77cf16527004d4a66325e808"
+    ]
+   },
+   "restate": [
+    {
+     "branch": "B",
+     "position": [
+      0,
+      2,
+      2
+     ],
+     "index": 0,
+     "verdict": "applied"
+    }
+   ],
+   "ban set": [
+    "7ff24bfccff2fe624f2a64c01f3dd8d1e7f9e980efc8e1cb97568e7ce1de298701"
+   ],
+   "ban set root": "4e3acd757bfbbde4e55c53fc20e59125589454504b0c1bef277e89690f172ed7",
+   "removed set": [],
+   "repair": "shuts the newcomer's leaf out (test a_named_branch_joiner_is_shut_out_without_its_state)",
+   "door": {
+    "same join sent again, public": "refused",
+    "same join sent again, ask to join": "refused",
+    "stranger": {
+     "seed": "a2ddf0d84d6e71a8f4785a0cc6cbba9b828ef1db7af10b398f917c924d2c3ce9",
+     "verdict": "taken"
+    },
+    "kind 2 line head": {
+     "seed": "a9d9b1ba4c7e87a04c789c1715a96f9eef4980c18d80e5d42fec4779f9db0149",
+     "ban set": [
+      "33c06e617ea25045d1179cf42cb602daf52bded77b768b80b68d602722b676b502"
+     ],
+     "join": "refused",
+     "rollover": "refused"
+    }
+   }
+  },
+  "source": "script"
+ }
+}

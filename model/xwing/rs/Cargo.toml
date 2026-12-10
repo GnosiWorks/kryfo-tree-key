@@ -1,0 +1,12 @@
+[package]
+name = "ktkxw"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+hex = "0.4"
+hpke = { version = "=0.15.2", features = ["aes", "mlkem"] }
+serde_json = "1"
+
+# its own workspace, outside the library one
+[workspace]

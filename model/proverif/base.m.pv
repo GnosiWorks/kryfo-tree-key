@@ -1,0 +1,242 @@
+(* SPDX-License-Identifier: AGPL-3.0-only *)
+(* base.m.pv: cut, keyed and late members, late join with a list, removals (spec 18 O-5, 8.1, 8.2, 8.5, 10.5).
+   tree: depth 2 sized for the whole move list (O-5 b); leaf0 A keyed, leaf1 D keyed, leaf2 seat of late L, leaf3 empty.
+   phase 0 p1 E1 first keying (kind 3); phase 1 p2 E2 path rekey, D removed;
+   phase 2 p3 E3 path rekey, L late join into leaf2 with tp + tl (E1, E2);
+   phase 3 p4 E4 path rekey, L removed.
+   flags (cpp -D): COMP_L COMP_D COMP_X HONEST_L REQ_PUBLIC SC_C1A
+                   MUT_C1DROP MUT_KEYED MUT_AGAIN MUT_NOPKTSIG MUT_NOTLSIG MUT_NOC5 *)
+
+#include "ktk.pvh"
+
+#ifdef NOPHASE
+#define PHASE(n)
+#else
+#define PHASE(n) phase n;
+#endif
+
+free skT: skey [private].                (* term key of the keeper, 6.1 *)
+free skO: skey [private].                (* owner key O(r), 4.2 *)
+free R1, R2, R3, R4: key [private].      (* fresh roots *)
+free kA, kD, k2a, k2b, k3a, k3b, k3c, kL, kDx, kLx: key [private].
+free rnd1, rnd2, rnd3, rnd4: bitstring [private].
+free msg1, msg2, msg3, msg4: bitstring [private].
+free pwL, pwD, pwX: channel [private].   (* pairwise Signal sessions owner <-> person, A5 *)
+free xA, xD: xsk [private].
+free skMcA, skMcD: skey [private].
+free nA, nD, pid1, pid2, pid3, pid4: bitstring.
+
+(* the late set, O-5 a (C1), as the keeper holds it in each phase *)
+#ifdef SC_C1A
+#ifdef MUT_C1DROP
+#define INLATE2 true
+#else
+#define INLATE2 false                   (* L removed from the roster in phase 1, before its tj *)
+#endif
+#else
+#define INLATE2 true
+#endif
+#ifdef MUT_AGAIN
+#define INLATE3 true                    (* mutant: L served again after its late join and removal *)
+#else
+#define INLATE3 false                   (* served = out of the set for good *)
+#endif
+#ifdef MUT_KEYED
+#define KEYEDIN true                    (* mutant: a keyed member is in the set (review F1) *)
+#else
+#define KEYEDIN false
+#endif
+
+(* keeper side of a tj over pairwise: O-3, O-5 a to d *)
+let LateHandler(pw: channel, inset: bool, lk: key, k3n: key, rr: key, er: bitstring, ras: key, entries: bitstring) =
+  !in(pw, m: bitstring);
+  let (=L_tj, rq: bitstring, sg: bitstring) = m in
+  let (=L_joinreq, =cid, mcpk: pkey, x: xpk, nn: bitstring) = rq in
+  if sverify(mcpk, rq, sg) = true then
+  if inset = true then
+  let rh = reqhash(rq, sg) in
+  let pkt = (v1, cid, leaf2, er, d2, lk, k3n, rr, ras, rh) in
+  event KeeperBuiltPacket(rh, er, lk);
+  new rnd: bitstring;
+  out(c, (L_tp, hpke(x, (L_joinpacket, cid, rh), (pkt, sign(skT, (L_joinpacketsig, pkt))), rnd)));
+  let body = (v1, cid, er, rh, aead(ltkey(lk, er, rh), (cid, er, rh), entries)) in
+  event KeeperBuiltList(rh, er, entries);
+  event KeeperServedList(rh);
+  out(c, (L_tl, (body, sign(skT, (L_latelistsig, body))))).
+
+#ifdef HONEST_L
+free skMcL: skey [private].
+free xL: xsk [private].
+free nL: bitstring.
+
+(* late member L: O-5 e checks (C5) before any root is used, then reads an old post *)
+let HonestL(pkO: pkey) =
+  let rq = joinreq(skMcL, xpub(xL), nL) in
+  let sg = sign(skMcL, rq) in
+  let rh = reqhash(rq, sg) in
+  out(c, xpub(xL));
+#ifdef REQ_PUBLIC
+  out(c, (rq, sg));
+#endif
+  in(c, (tsm: bitstring, tss: bitstring));
+  let (=L_termstart, =cid, =t1, pkT0: pkey) = tsm in
+  if sverify(pkO, tsm, tss) = true then
+  event MemberAcceptTerm(pkT0);
+  (* abstraction A13: from here L checks under the one term key of the run (spk(skT)); with the term key left
+     as a variable bound by the owner signature, saturation ran away (attacker-key branches through phases) *)
+  if pkT0 = spk(skT) then
+  let pkT = spk(skT) in
+  PHASE(2)
+  out(pwL, (L_tj, rq, sg));
+  in(c, m1: bitstring);
+  let (=L_tp, ct: bitstring) = m1 in
+  let (pkt: bitstring, psig: bitstring) = hpke_open(xL, (L_joinpacket, cid, rh), ct) in
+  let (=v1, =cid, =leaf2, er: bitstring, =d2, lk: key, k3n: key, rr: key, ras: key, =rh) = pkt in
+#ifndef MUT_NOPKTSIG
+  if sverify(pkT, (L_joinpacketsig, pkt), psig) = true then
+#endif
+  event LateAcceptPacket(rh, er, lk);
+  in(c, m2: bitstring);
+  let (=L_tl, (body: bitstring, tsig: bitstring)) = m2 in
+#ifndef MUT_NOTLSIG
+  if sverify(pkT, (L_latelistsig, body), tsig) = true then
+#endif
+  let (=v1, =cid, =er, =rh, ctl: bitstring) = body in
+  let entries = aead_open(ltkey(lk, er, rh), (cid, er, rh), ctl) in
+  let ((x1: bitstring, q1: bitstring, kb(r1: key)), (x2: bitstring, q2: bitstring, kb(r2: key))) = entries in
+  let (xR: bitstring, pR: bitstring) = er in
+#ifndef MUT_NOC5
+  (* headers from home or copy, each under the term key of the packet; ids bound by that signature *)
+  in(c, (i1: bitstring, h1: bitstring, s1: bitstring, i2: bitstring, h2: bitstring, s2: bitstring,
+         i3: bitstring, h3: bitstring, s3: bitstring));
+  if sverify(pkT, (L_entry, i1, h1), s1) = true then
+  if sverify(pkT, (L_entry, i2, h2), s2) = true then
+  if sverify(pkT, (L_entry, i3, h3), s3) = true then
+  let (=cid, =kind3, =zero32, hp1: bitstring, hs1: bitstring, hk1: bitstring, hr1: bitstring, hd1: bitstring) = h1 in
+  let (=cid, hkind2: bitstring, =i1, hp2: bitstring, hs2: bitstring, hk2: bitstring, hr2: bitstring, hd2: bitstring) = h2 in
+  let (=cid, hkind3: bitstring, =i2, hp3: bitstring, hs3: bitstring, hk3: bitstring, hr3: bitstring, hd3: bitstring) = h3 in
+  if x1 = i1 then if x2 = i2 then if xR = i3 then
+  if q1 = hp1 then if q2 = hp2 then
+  if kcv(r1, q1) = hk1 then if kcv(r2, q2) = hk2 then
+#endif
+  event LateAcceptRoot(x1, r1);
+  event LateAcceptRoot(x2, r2);
+  event LateAcceptList(rh, er, entries);
+  in(c, (per: bitstring, ppid: bitstring, pct: bitstring));
+  if per = (x1, q1) then
+  let m = aead_open(hkdf(ckey(r1, per), empty, (L_post, cid, stream0, per, ppid)), (per, ppid, stream0), pct) in
+  event LateReadOld(m).
+#endif
+
+(* every other person: a tj that is never served (X a contact outside the move list) *)
+let Keeper =
+  (* genesis + owner term start, 4.1, 6.1 *)
+  out(c, spk(skO));
+  let ts = (L_termstart, cid, t1, spk(skT)) in
+  event OwnerTermStart(spk(skT));
+  out(c, (ts, sign(skO, ts)));
+  (* ---- phase 0, p1: first keying E1, kind 3 (O-4 cut) ---- *)
+  let S1 = saltof(R1, rnd1) in
+  let hd1 = hdr(kind3, zero32, p1, S1, R1, d2) in
+  event KeeperEpoch(e1, R1);
+  out(c, (hd1, sign(skT, (L_entry, e1, hd1))));
+  out(c, wrap(kA, S1, zero32, n4, k2a));
+  out(c, wrap(kD, S1, zero32, n5, k2a));
+  out(c, wrap(k2a, S1, zero32, n2, R1));
+  (* node 3 has no member under it: no wrap; late seat leaf2 and leaf3 hold no key (Amendment 27) *)
+  let er1 = (e1, p1) in
+  let rqA = joinreq(skMcA, xpub(xA), nA) in
+  let sgA = sign(skMcA, rqA) in
+  let rhA = reqhash(rqA, sgA) in
+  let pktA = (v1, cid, leaf0, er1, d2, kA, k2a, R1, raseed(R1, S1), rhA) in
+  new ra: bitstring;
+  out(c, hpke(xpub(xA), (L_joinpacket, cid, rhA), (pktA, sign(skT, (L_joinpacketsig, pktA))), ra));
+  let rqD = joinreq(skMcD, xpub(xD), nD) in
+  let sgD = sign(skMcD, rqD) in
+  let rhD = reqhash(rqD, sgD) in
+  let pktD = (v1, cid, leaf1, er1, d2, kD, k2a, R1, raseed(R1, S1), rhD) in
+  new rd: bitstring;
+  out(c, hpke(xpub(xD), (L_joinpacket, cid, rhD), (pktD, sign(skT, (L_joinpacketsig, pktD))), rd));
+  out(c, mkpost(R1, er1, pid1, msg1));
+  (* ---- phase 1, p2: E2 path rekey, D removed (7.1 action 6) ---- *)
+  PHASE(1)
+  let S2 = saltof(R2, rnd2) in
+  let hd2 = hdr(kind1, e1, p2, S2, R2, d2) in
+  event KeeperEpoch(e2, R2);
+  out(c, (hd2, sign(skT, (L_entry, e2, hd2))));
+  out(c, wrap(tick(kA), S2, e1, n4, k2b));
+  out(c, wrap(k2b, S2, e1, n2, R2));
+  out(c, mkpost(R2, (e2, p2), pid2, msg2));
+  (* ---- phase 2, p3: E3 path rekey, L joins leaf2 (O-5 b), tp + tl over pairwise ---- *)
+  PHASE(2)
+  let S3 = saltof(R3, rnd3) in
+  let hd3 = hdr(kind1, e2, p3, S3, R3, d2) in
+  let er3 = (e3, p3) in
+  event KeeperEpoch(e3, R3);
+  out(c, (hd3, sign(skT, (L_entry, e3, hd3))));
+  out(c, wrap(kL, S3, e2, n6, k3b));
+  out(c, wrap(tick(k2b), S3, e2, n2, R3));
+  out(c, wrap(k3b, S3, e2, n3, R3));
+  out(c, mkpost(R3, er3, pid3, msg3));
+  let ent12 = ((e1, p1, kb(R1)), (e2, p2, kb(R2))) in
+  (
+    LateHandler(pwL, INLATE2, kL, k3b, R3, er3, raseed(R3, S3), ent12)
+  | LateHandler(pwD, KEYEDIN, kDx, kDx, kDx, er3, raseed(R3, S3), ent12)
+  | LateHandler(pwX, false, kDx, kDx, kDx, er3, raseed(R3, S3), ent12)
+  | (
+    (* ---- phase 3, p4: E4 path rekey, L removed; node 3 has no member left: no wrap under it ---- *)
+    PHASE(3)
+    let S4 = saltof(R4, rnd4) in
+    let hd4 = hdr(kind1, e3, p4, S4, R4, d2) in
+    let er4 = (e4, p4) in
+    event KeeperEpoch(e4, R4);
+    out(c, (hd4, sign(skT, (L_entry, e4, hd4))));
+    out(c, wrap(tick(tick(k2b)), S4, e3, n2, R4));
+    out(c, mkpost(R4, er4, pid4, msg4));
+    let ent1234 = ((e1, p1, kb(R1)), (e2, p2, kb(R2)), (e3, p3, kb(R3)), (e4, p4, kb(R4))) in
+    event Reached(p4);
+    (
+      LateHandler(pwL, INLATE3, kLx, kLx, kLx, er4, raseed(R4, S4), ent1234)
+    | LateHandler(pwD, KEYEDIN, kDx, kDx, kDx, er4, raseed(R4, S4), ent1234)
+    | LateHandler(pwX, false, kDx, kDx, kDx, er4, raseed(R4, S4), ent1234)
+    )
+  )
+  ).
+
+(* ---------------- queries ---------------- *)
+query attacker(R1).
+query attacker(R2).
+query attacker(R3).
+query attacker(R4).
+query attacker(tick(R4)).
+query attacker(hkdf(R4, saltof(R4, rnd4), (L_readauth, cid))).
+query attacker(msg1).
+query attacker(msg2).
+query attacker(msg3).
+query attacker(msg4).
+query event(Reached(p4)).
+#ifdef HONEST_L
+query attacker(kL).
+query m: bitstring; event(LateReadOld(m)).
+query r: bitstring, e: bitstring, k: key; event(LateAcceptPacket(r, e, k)) ==> event(KeeperBuiltPacket(r, e, k)).
+query r: bitstring, e: bitstring, l: bitstring; event(LateAcceptList(r, e, l)) ==> event(KeeperBuiltList(r, e, l)).
+query e: bitstring, k: key; event(LateAcceptRoot(e, k)) ==> event(KeeperEpoch(e, k)).
+query k: pkey; event(MemberAcceptTerm(k)) ==> event(OwnerTermStart(k)).
+#endif
+
+process
+#ifdef COMP_L
+  out(c, pwL);
+#endif
+#ifdef COMP_D
+  out(c, pwD); out(c, xD); out(c, skMcD);
+#endif
+#ifdef COMP_X
+  out(c, pwX);
+#endif
+  (
+    Keeper
+#ifdef HONEST_L
+  | HonestL(spk(skO))
+#endif
+  )

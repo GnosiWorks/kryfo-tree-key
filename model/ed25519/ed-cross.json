@@ -1,0 +1,240 @@
+{
+ "versions": {
+  "go": "crypto/ed25519 go1.26.9, filippo.io/edwards25519 v1.2.0 for the wrapper",
+  "rust": "ed25519-dalek 3.0.0 (default features), curve25519-dalek 5.0.0"
+ },
+ "columns": {
+  "go_2_1": {
+   "accepted": 45,
+   "of": 929,
+   "disagree_with_2_1": 0,
+   "by_flags": {},
+   "examples": []
+  },
+  "go_verify": {
+   "accepted": 214,
+   "of": 929,
+   "disagree_with_2_1": 169,
+   "by_flags": {
+    "accepts low_order_A,low_order_R,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_A,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_R,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_A,low_order_R,low_order_component_A,low_order_component_R,non_canonical_A": 7,
+    "accepts low_order_A,low_order_component_A,low_order_component_R,non_canonical_A": 7,
+    "accepts low_order_A,low_order_component_A,low_order_component_R,non_canonical_A,reencoded_k": 5,
+    "accepts low_order_A,low_order_R,low_order_component_A": 7,
+    "accepts low_order_A,low_order_component_A": 7,
+    "accepts low_order_R,low_order_component_A": 7,
+    "accepts low_order_A,low_order_R,low_order_component_A,non_canonical_A": 3,
+    "accepts low_order_A,low_order_component_A,non_canonical_A": 3,
+    "accepts low_order_A,low_order_component_A,non_canonical_A,reencoded_k": 2,
+    "accepts low_order_A,low_order_R": 1,
+    "accepts low_order_A": 1,
+    "accepts low_order_R": 1,
+    "accepts low_order_A,low_order_R,non_canonical_A": 3,
+    "accepts low_order_A,non_canonical_A": 3,
+    "accepts low_order_A,non_canonical_A,reencoded_k": 3,
+    "speccheck 0": 1,
+    "speccheck 1": 1,
+    "speccheck 2": 1,
+    "speccheck 11": 1
+   },
+   "examples": [
+    "cctv 1",
+    "cctv 3",
+    "cctv 5"
+   ]
+  },
+  "dalek_verify": {
+   "accepted": 214,
+   "of": 929,
+   "disagree_with_2_1": 169,
+   "by_flags": {
+    "accepts low_order_A,low_order_R,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_A,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_R,low_order_component_A,low_order_component_R": 35,
+    "accepts low_order_A,low_order_R,low_order_component_A,low_order_component_R,non_canonical_A": 7,
+    "accepts low_order_A,low_order_component_A,low_order_component_R,non_canonical_A": 7,
+    "accepts low_order_A,low_order_component_A,low_order_component_R,non_canonical_A,reencoded_k": 5,
+    "accepts low_order_A,low_order_R,low_order_component_A": 7,
+    "accepts low_order_A,low_order_component_A": 7,
+    "accepts low_order_R,low_order_component_A": 7,
+    "accepts low_order_A,low_order_R,low_order_component_A,non_canonical_A": 3,
+    "accepts low_order_A,low_order_component_A,non_canonical_A": 3,
+    "accepts low_order_A,low_order_component_A,non_canonical_A,reencoded_k": 2,
+    "accepts low_order_A,low_order_R": 1,
+    "accepts low_order_A": 1,
+    "accepts low_order_R": 1,
+    "accepts low_order_A,low_order_R,non_canonical_A": 3,
+    "accepts low_order_A,non_canonical_A": 3,
+    "accepts low_order_A,non_canonical_A,reencoded_k": 3,
+    "speccheck 0": 1,
+    "speccheck 1": 1,
+    "speccheck 2": 1,
+    "speccheck 11": 1
+   },
+   "examples": [
+    "cctv 1",
+    "cctv 3",
+    "cctv 5"
+   ]
+  },
+  "dalek_verify_strict": {
+   "accepted": 45,
+   "of": 929,
+   "disagree_with_2_1": 0,
+   "by_flags": {},
+   "examples": []
+  },
+  "rust_2_1": {
+   "accepted": 45,
+   "of": 929,
+   "disagree_with_2_1": 0,
+   "by_flags": {},
+   "examples": []
+  }
+ },
+ "keys": {
+  "noncanonical A y=3+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=3+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=4+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=4+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=5+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=5+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=6+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=6+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=9+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=9+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=10+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=10+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=14+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=14+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=15+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=15+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=16+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=16+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=18+p sign 0 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  },
+  "noncanonical A y=18+p sign 1 (mixed order)": {
+   "go_2_1_accepts": false,
+   "go_setbytes_accepts": true,
+   "dalek_from_bytes_accepts": true,
+   "dalek_is_weak": false,
+   "rust_2_1_accepts": false
+  }
+ },
+ "rule_2_1_accepted": 45
+}

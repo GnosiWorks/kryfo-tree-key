@@ -1,0 +1,89 @@
+(* SPDX-License-Identifier: AGPL-3.0-only *)
+(* ktk.pvh: shared primitives for the late member keys model (spec 0.2 draft, 18 O-5).
+   included by every .m.pv through cpp; keep this file free of quote marks. *)
+
+free c: channel.                         (* relays, door, network: the attacker *)
+
+type key.
+type skey.
+type pkey.
+type xsk.
+type xpk.
+
+fun kb(key): bitstring [data, typeConverter].
+
+(* labels, 1.3 and 3 *)
+const L_tick, L_content, L_wrap, L_rootcheck, L_readauth, L_rekeysalt, L_latelist, L_latelistsig,
+      L_joinpacket, L_joinpacketsig, L_entry, L_termstart, L_joinreq, L_post, L_doorreq, L_tj, L_tp, L_tl,
+      L_cert: bitstring.
+const kind1, kind3, kind4, wk1: bitstring.  (* rekey kinds 8.1, wrap kind 1 8.2 *)
+const zero32, empty, v1: bitstring.
+const n1, n2, n3, n4, n5, n6, n7: bitstring. (* heap node ids, 8.2 *)
+const leaf0, leaf1, leaf2, leaf3: bitstring.
+const d1, d2: bitstring.                 (* tree depth *)
+const p1, p2, p3, p4, p5, p6: bitstring.  (* clock periods, history off *)
+const stream0: bitstring.
+const e1, e2, e3, e4, e5, e6: bitstring.     (* entry ids = epoch ids, 1.5, 5.1 *)
+free cid: bitstring.                     (* community id, public *)
+free t1: bitstring.                      (* term number *)
+
+(* 1.2 primitives *)
+fun tick(key): key.                                     (* 1.5: k at p+1 from k at p; one way *)
+fun hkdf(key, bitstring, bitstring): key.               (* HKDF(ikm, salt, info) *)
+fun hmac(key, bitstring): bitstring.
+fun h(bitstring): bitstring.
+fun saltof(key, bitstring): bitstring.                  (* 8.1 salt S = first 16 B of HKDF(root, rnd, rekey salt) *)
+fun rapub(key): bitstring.                              (* 8.5 read-auth public key of a seed *)
+
+fun aead(key, bitstring, bitstring): bitstring.         (* key, aad, plaintext; nonce zero, one plaintext per key *)
+reduc forall k: key, a: bitstring, m: bitstring; aead_open(k, a, aead(k, a, m)) = m.
+
+fun spk(skey): pkey.
+fun sign(skey, bitstring): bitstring.
+reduc forall k: skey, m: bitstring; sverify(spk(k), m, sign(k, m)) = true.
+
+fun xpub(xsk): xpk.                                     (* 2.3 X-Wing HPKE, one Seal, info carries the binding *)
+fun hpke(xpk, bitstring, bitstring, bitstring): bitstring.  (* pk, info, plaintext, randomness *)
+reduc forall s: xsk, i: bitstring, m: bitstring, r: bitstring; hpke_open(s, i, hpke(xpub(s), i, m, r)) = m.
+
+fun pwenc(key, bitstring): bitstring.                   (* pairwise Signal session, weakened: static, replayable *)
+reduc forall k: key, m: bitstring; pwdec(k, pwenc(k, m)) = m.
+
+(* 8.5 keys from the root *)
+letfun kcv(r: key, p: bitstring) = hmac(r, (L_rootcheck, cid, p)).
+letfun raseed(r: key, s: bitstring) = hkdf(r, s, (L_readauth, cid)).
+letfun ckey(r: key, er: bitstring) = hkdf(r, cid, (L_content, er)).
+
+(* 8.2 wrap item: child id, AEAD of the parent key under WK(child key) *)
+letfun wrap(u: key, s: bitstring, ctx: bitstring, child: bitstring, parent: key) =
+  (child, aead(hkdf(u, s, (L_wrap, cid, wk1, ctx, child)), (cid, wk1, ctx, child), kb(parent))).
+
+(* 8.6 post: key from CK at the post ER, commitment left out *)
+letfun mkpost(r: key, er: bitstring, pid: bitstring, m: bitstring) =
+  (er, pid, aead(hkdf(ckey(r, er), empty, (L_post, cid, stream0, er, pid)), (er, pid, stream0), m)).
+
+(* rekey header 8.1 (fields kept: cid, kind, prev, period, salt, read-auth key, KCV, depth). entry ids are public
+   names e1..e6, one per rekey, bound to their header by the term key signature over (L_entry, id, header):
+   a hash chain over full headers made proverif saturation run away (abstraction A2 in the notes) *)
+letfun hdr(kind: bitstring, prev: bitstring, p: bitstring, s: bitstring, r: key, d: bitstring) =
+  (cid, kind, prev, p, s, kcv(r, p), rapub(raseed(r, s)), d).
+
+(* 10.2 join request and its hash *)
+letfun joinreq(mc: skey, x: xpk, nonce: bitstring) = (L_joinreq, cid, spk(mc), x, nonce).
+letfun reqhash(rq: bitstring, sg: bitstring) = h((L_doorreq, rq, sg)).
+
+(* O-5 d: late list key, ER bound *)
+letfun ltkey(leafk: key, er: bitstring, rh: bitstring) = hkdf(leafk, cid, (L_latelist, er, rh)).
+
+(* events *)
+event OwnerTermStart(pkey).
+event KeeperEpoch(bitstring, key).
+event KeeperBuiltPacket(bitstring, bitstring, key).
+event KeeperBuiltList(bitstring, bitstring, bitstring).
+event KeeperServedList(bitstring).
+event MemberAcceptTerm(pkey).
+event LateAcceptPacket(bitstring, bitstring, key).
+event LateAcceptList(bitstring, bitstring, bitstring).
+event LateAcceptRoot(bitstring, key).
+event LateReadOld(bitstring).
+event Reached(bitstring).
