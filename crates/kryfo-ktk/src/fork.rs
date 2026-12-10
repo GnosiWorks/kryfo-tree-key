@@ -1241,7 +1241,60 @@ pub struct State {
     rank_work: core::cell::Cell<usize>,
 }
 
+/// where an entry stands against the resolved chain (`State::on_chain`)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnChain {
+    /// nothing is proven: above the head, a disputed newest term with the entry off its common prefix, an
+    /// owner dispute, or an owner step. never read as voided
+    Unresolved,
+    /// on the path from the genesis to the head, above the settled line
+    On,
+    /// on the path, at or below the settled line (5.3)
+    Settled,
+    /// not on the path, and the path reaches past its position: another entry holds the position, or the
+    /// path left its (rotations, term) below it. the store need not hold the entry
+    Off,
+}
+
 impl State {
+    /// is the entry (pos, id) on the resolved chain. off only with proof from the path itself, so a void is
+    /// read from positions, not from the settled line: a base above the entry in its own term on another
+    /// branch is off. a later resolution can move the chain again; ask again after every insert. an id on
+    /// the path at another position is refused (Value)
+    pub fn on_chain(&self, pos: Pos, id: &Id) -> Result<OnChain> {
+        if self.frozen {
+            return Ok(OnChain::Unresolved);
+        }
+        if self.path.contains(id) {
+            let at = self.ctx.nodes.get(id).map(|n| n.pos);
+            if at != Some(pos) {
+                return Err(Error::Value);
+            }
+            let settled = self.settled.is_some_and(|s| pos <= s.pos);
+            return Ok(if settled { OnChain::Settled } else { OnChain::On });
+        }
+        let step = self.owners.versions.iter().flatten().any(|x| x == id);
+        if step || self.disputed {
+            return Ok(OnChain::Unresolved);
+        }
+        if pos <= self.head.pos {
+            return Ok(OnChain::Off);
+        }
+        // above the head: off only when the state holds it under a term start that is off by position (an
+        // outranked start at the head's term, or one the path left), so it is not read as waiting until the
+        // new term writes past its seq
+        let off = self.ctx.nodes.get(id).is_some_and(|n| {
+            n.pos == pos
+                && !self.path.contains(&n.start)
+                && self
+                    .ctx
+                    .nodes
+                    .get(&n.start)
+                    .is_some_and(|s| s.pos <= self.head.pos)
+        });
+        Ok(if off { OnChain::Off } else { OnChain::Unresolved })
+    }
+
     /// how many pending copies this state ranked; each is ranked once
     #[doc(hidden)]
     pub fn rank_work(&self) -> usize {

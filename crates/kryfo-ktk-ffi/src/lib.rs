@@ -11,18 +11,28 @@ compile_error!("kryfo-ktk-ffi catches panics at the boundary: build it with pani
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+mod adminlog;
 mod capsule;
+mod card;
 mod catchup;
+mod certissue;
 mod chain;
+mod create;
 mod desc;
 mod digest;
 mod door;
+mod entries;
 mod keeper;
 mod keys;
+mod latelist;
+mod modroute;
+mod newest;
+mod outside;
 mod owner;
 mod parts;
 mod post;
 mod rand;
+mod repair;
 mod sign;
 mod tree;
 mod wire;
@@ -32,15 +42,41 @@ mod tests;
 #[cfg(test)]
 mod tests_abi3;
 #[cfg(test)]
+mod tests_adminlog;
+#[cfg(test)]
+mod tests_card;
+#[cfg(test)]
 mod tests_catchup;
+#[cfg(test)]
+mod tests_certissue;
+#[cfg(test)]
+mod tests_crates;
+#[cfg(test)]
+mod tests_create;
+#[cfg(test)]
+mod tests_entries;
 #[cfg(test)]
 mod tests_fuzz;
 #[cfg(test)]
 mod tests_keeper;
 #[cfg(test)]
+mod tests_latelist;
+#[cfg(test)]
+mod tests_modroute;
+#[cfg(test)]
+mod tests_newest;
+#[cfg(test)]
+mod tests_outside;
+#[cfg(test)]
 mod tests_partopen;
 #[cfg(test)]
 mod tests_parts;
+#[cfg(test)]
+mod tests_readauth2;
+#[cfg(test)]
+mod tests_repair2;
+#[cfg(test)]
+mod tests_replytag;
 
 /// moves on any change to a call's fields or to what a call refuses
 pub const KTK_ABI_VERSION: u32 = 4;
@@ -125,6 +161,15 @@ pub const KTK_ERR_FRAMING: i32 = 90;
 pub const KTK_ERR_OUTPUT_CAP: i32 = 91;
 /// a keeper call would sign above the floor it was given: prepare and store the floor first; nothing signed
 pub const KTK_ERR_UNSAVED: i32 = 92;
+/// a request this call does not take: ktk_keeper_door_check takes joins only, a rollover goes to
+/// ktk_door_rollover_check
+pub const KTK_ERR_JOINS_ONLY: i32 = 93;
+/// ktk_keeper_entry: the store already holds an entry this term key signed at that position or later in its
+/// term; signing again would fork the chain. Publish the stored entry instead; nothing signed
+pub const KTK_ERR_SIGNED: i32 = 94;
+/// ktk_late_list: a node of the tree still holds a root the list would carry (spec 18 O-5 b, fail closed); no
+/// list, the join stays a normal one
+pub const KTK_ERR_LIVE_ROOT: i32 = 95;
 /// a panic stopped at the boundary
 pub const KTK_ERR_PANIC: i32 = 98;
 /// the os gave no random bytes, or another failure that is no refusal
@@ -330,6 +375,26 @@ pub unsafe extern "C" fn ktk_store_state(
     unsafe { call(chain::store_state, inp, len, out, out_len) }
 }
 
+/// in: cid, store blob, now u64, list of entries as (pos, id) (46 B each, at most 1,024). out: one byte per
+/// entry, in order: 0 unresolved (above the head, off the common prefix of a disputed newest term, an owner
+/// dispute, an owner step, or no state yet), 1 on the resolved chain, 2 on it at or below the settled line,
+/// 3 off: the path reaches past its position on another entry or another term, or the store holds it under
+/// a term start that is off (an outranked start), so a later term voided it (FK-5). Off is proven from the path alone, not from the settled line, and needs no copy of the entry in
+/// the store; never treat 0 as off. A later insert can move the chain again: ask after every insert. An id
+/// on the chain at another position gives 6
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_store_on_chain(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(chain::store_on_chain, inp, len, out, out_len) }
+}
+
 /// in: log key, term key (from the state view; never a key picked by the entry's signer kid), wire entry.
 /// The signature is checked under the term key before anything is opened. out: entry type u32, pos, entry
 /// id, plaintext of a sealed body or the clear body
@@ -499,6 +564,27 @@ pub unsafe extern "C" fn ktk_member_advance(
     unsafe { call(tree::member_advance, inp, len, out, out_len) }
 }
 
+/// in: cid, history u32, member blob. The read-auth key pairs of 8.5 the member holds, as the keeper's
+/// descriptor lists them (11.2): the seed is derived from the new root at the rekey's own period whenever
+/// ktk_member_apply or ktk_member_rebuilt takes a rekey, given by ktk_join_packet_open, or opened from a
+/// digest's extras (ktk_member_digest), and kept in the blob; the one held before moves back when the rekey
+/// replaced the member's own epoch. out: current seed (32), sk (32), x-only public key (32: the rekey's 8.1
+/// offset 60), then previous seed, sk, public key (three empty fields when the member never saw it: a
+/// joiner, or after a jump). A blob from before (versions 1 and 2) holds none: 29 until its next rekey, join
+/// or a digest that moves its epoch. A removed member's apply fails, so its blob keeps the keys it had
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_member_read_auth(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(tree::member_read_auth, inp, len, out, out_len) }
+}
+
 /// in: cid, history u32, member blob, epoch id (the blob's own, 19 otherwise), list of room ids (16 B). out:
 /// content key, log key, mention seed, list of room keys
 ///
@@ -545,8 +631,10 @@ pub unsafe extern "C" fn ktk_keeper_info(
 
 /// in: cid, community type u32, history u32, depth u32, leaves (u32 LE each), then the rekey entry fields:
 /// term key seed, pos (rotations u32, term u32, seq u64), prev, time u64, epoch in force, period u32,
-/// display epoch u32, read-auth public, floor u32 (as stored after ktk_keeper_prepare for that period). A
-/// period below the floor gives 20, above it 92. out: keeper blob, then the rekey (see ktk_keeper_rekey)
+/// display epoch u32, read-auth public (32, ignored: the library puts the key it derives from the fresh
+/// root's read-auth seed at 8.1 offset 60, as ktk_read_auth_key gives it), floor u32 (as stored after
+/// ktk_keeper_prepare for that period). A period below the floor gives 20, above it 92. out: keeper blob,
+/// then the rekey (see ktk_keeper_rekey)
 ///
 #[doc = doc_call!()]
 #[unsafe(no_mangle)]
@@ -709,7 +797,8 @@ pub unsafe extern "C" fn ktk_transfer_check_file(
 /// u64 (when the term began here), start period u32, last heartbeat time? u64, last daily digest start? u64,
 /// last running digest end? u64, ban since? u64 (when the named set last stopped being empty; empty after a
 /// restart), removal since? u64 (the oldest leave or removal not yet rekeyed), members u32, ban window
-/// setting? u32, batch setting? u32. The "last" times are of objects stored to publish. out: wait u32 (1:
+/// setting? u32, batch setting? u32, then optionally repair period u32 (the newest repair this keeper signed
+/// in its term; left out or 0 for none: later entries are stamped no lower, 5.6). The "last" times are of objects stored to publish. out: wait u32 (1:
 /// the clock is below the floor, sign nothing before wake), period u32 and time u64 to sign at, heartbeat
 /// u32, daily digest start? u64, running digest end? u64, list u32, rekey u32, wake u64, named lines (32 B
 /// each)
@@ -811,6 +900,118 @@ pub unsafe extern "C" fn ktk_keeper_removal(
 ) -> i32 {
     // SAFETY: the caller's contract is call's
     unsafe { call(tree::keeper_removal, inp, len, out, out_len) }
+}
+
+/// in: cid, ban record (empty for none), door request (without padding, as ktk_door_open gives it). out:
+/// nothing. A join whose pseudonym key is a line head in the ban set (kind 1 or 2) gives 6 (Amendment 44):
+/// call it for every join, public and ask to join alike, and again at an approval. Joins only: a rollover
+/// gives 93 here whatever the record holds. Check a rollover with ktk_door_rollover_check: its ban is by line
+/// head, and old Mc must be live (10.3)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_door_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keeper::keeper_door_check, inp, len, out, out_len) }
+}
+
+/// in: cid, ban record (empty for none), door request (a rollover, without padding), line head (32, the
+/// roster's line for old Mc), live key (32, that line's live key on the resolved chain: a rollover applied
+/// only in a voided branch does not move it), leaf out u32 (why the line's leaf is out of the tree: 0 it is
+/// in, 1 a removal, a leave or a dispute's removed keys, 2 a ban's rekey, lifted or not, 3 the restate of a
+/// voided rollover alone; a line also out for a removal or a ban passes 1 or 2, never 3). out: nothing. 6 when old Mc is not the live key, the line head or old Mc is in the ban
+/// set (kind 1 or 2), the live key is in the removed set (codes 1 and 2), the request is a join, or the code
+/// is unknown. Code 3 puts nothing in the removed set (Amendment 43): an innocent voided rollover sent again
+/// is taken, a banned line's refused (10.3)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_door_rollover_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keeper::door_rollover_check, inp, len, out, out_len) }
+}
+
+/// in: cid, store blob, now u64, the entry that applied a request the door already took (its continuity
+/// entry for a rollover, its requests entry for a join) as (pos, id), 46 B, or empty while none is stored.
+/// out: again u32: 1 when that entry is off the resolved chain (ktk_store_on_chain 3), so the same request
+/// bytes are taken once more (FK-5, Amendment 43); 0 drops them (none stored yet, on the chain, or not
+/// proven off). Store the new applying entry in the same transaction as the take: a replay is then dropped
+/// until a later term voids that entry too. Run the door checks again on every take
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_door_again(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(chain::door_again, inp, len, out, out_len) }
+}
+
+/// in: cid, floor u32, ban record, dispute plaintext (10.7), term key (32, of the term the dispute's
+/// certificate names), applied rollover (kind 2: the rollover the continuity entry carries; empty for kind
+/// 1). The dispute is checked as 10.7 says (both claims, their signatures, the certificate under the term
+/// key, claim A against the applied rollover); one that fails gives its code and changes nothing. out: the
+/// ban record to store, named lines (32 B each). The line goes into the ban set as kind 2 (a ban of it
+/// becomes kind 2) and is named for the next rekey; the record counts once stored, in the transaction that
+/// writes the dispute entry
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_dispute(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keeper::keeper_dispute, inp, len, out, out_len) }
+}
+
+/// in: cid, dispute plaintext (10.7, from an opened dispute entry), term key (32, of the term the
+/// certificate names), applied rollover (kind 2: the one the held continuity entry carries; empty for kind
+/// 1). out: kind u32, line head, claimed key, removed keys (32 B each). A dispute that fails a check gives
+/// its code; a member skips it and moves on. A valid one: the line is frozen (kind 2, replacing a ban of it)
+/// and the removed keys go into the removed set, from the next entry on
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_dispute_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keeper::dispute_check, inp, len, out, out_len) }
+}
+
+/// in: cid, ban record (empty for none), the signer's line head (32, from the roster). out: nothing. A line
+/// frozen by a dispute (kind 2) gives 6: its keys are refused as post and request signers from the entry
+/// after the dispute on (10.7). A kind 1 ban is not refused here
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_signer_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keeper::keeper_signer_check, inp, len, out, out_len) }
 }
 
 /// in: cid, signer seed (the acting admin's key, or the member's pseudonym for a leave), made at (head pos,
@@ -1283,4 +1484,595 @@ pub unsafe extern "C" fn ktk_keeper_checkpoint(
 ) -> i32 {
     // SAFETY: the caller's contract is call's
     unsafe { call(catchup::keeper_checkpoint, inp, len, out, out_len) }
+}
+
+/// in: cid, role seed (the admin key the roles log names for this device), seat u32 (1, the admin seat: the
+/// only one, moderators sit on no channel), channel key (32, X25519: the device's signal identity and wrap
+/// key for this community), made u64, bundle (the device's signal card, 1 to 8,192 B, opaque here). The card
+/// is signed under "admin channel card" (7.1a); a seat other than 1 or an empty bundle gives 6, a longer
+/// bundle 3, a channel key not canonical or of small order 15. Same input, same bytes. out: card (172 B plus
+/// the bundle), card hash (what the grant carries, 7.1 action 1)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_card_sign(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(card::card_sign, inp, len, out, out_len) }
+}
+
+/// in: cid, role key (32: the target of the grant in force), grant card hash (32: what that grant carries,
+/// never zero), card. Fields are read in order, each checked where it is read (7.1a): version 4, seat 6,
+/// bundle length 3 or 6, a field cut short 1, bytes after the signature 2; then cid 12, role key not the one
+/// given 16, role key at issue 15, channel key 15, signature 14, then the grant 21: the grant must carry this
+/// card's hash.
+/// The bundle is not read: the app checks that its signal identity is the channel key. out: seat u32, channel
+/// key, made u64, bundle, card hash
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_card_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(card::card_check, inp, len, out, out_len) }
+}
+
+/// in: cid, door public key (1,216: the door key of the day from the descriptor), day u32, gate kind u32 (1 work,
+/// 2 token), gate bytes (17 or 354), request (7.1, signed by the moderator's own role key, 179 to 796 B). One try
+/// of the moderator route (7.1a): door request type 3 with a fresh reply key and reply secret, sealed to the door
+/// key like a join and zero-padded to a 3,584 B door content (relay kind 4316). A request for another cid gives
+/// 12, one over 796 B 3 (a ban, lift or remove of 20 or more: split it), one under 179 B 6. out: door content,
+/// request hash, reply seed, reply secret, reply tag (16, the answer's `r` tag), door key id. Keep the seed and
+/// secret with the request until it ends; each try calls again for a new key and secret
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_mod_request(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(modroute::mod_request, inp, len, out, out_len) }
+}
+
+/// in: cid, door seed (of the day the content names), door content. The keeper's side of a moderator request
+/// (7.1a): call it when ktk_door_open gives 10 (door request type 3). Another door request type gives 6, a
+/// plaintext or request for another cid 12, a reply key not at issue 15. The actor's signature is not checked
+/// here: ktk_mod_answer checks it with the key the signer kid names. out: plaintext (without padding), request
+/// hash, request (7.1), signer kid, request id, action u32, day u32, reply tag, gate kind u32, gate bytes
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_mod_open(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(modroute::mod_open, inp, len, out, out_len) }
+}
+
+/// in: cid, term seed (the current term's), actor key (32, the role key the signer kid names), plaintext (from
+/// ktk_mod_open), verdict u32 (1 applied, 2 refused), reason u32 (0 with applied; 1 no permission, 2 rank, 3
+/// nothing to act on, 4 not valid, 5 too old with refused; else 6), head pos (14), head id (applied: the
+/// requests entry that carries it; refused: the keeper's head at the check), time u64. The moderator answer
+/// (7.1a, 209 B) signed under "moderator answer" and sealed to the try's reply key, padded to 2,048 B. A request
+/// whose signature does not verify under the actor key gets no answer (16 or 14). out: sealed answer (2,048, the
+/// door answer's content, relay kind 4317), reply tag (its `r` tag)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_mod_answer(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(modroute::mod_answer, inp, len, out, out_len) }
+}
+
+/// in: cid, reply seed, reply secret, request (7.1, as sent), term key (32, of a start held at the head's
+/// rotations and term), sealed answer. The moderator's side (7.1a): another length than 2,048 B or padding that
+/// is not zero gives 27, an answer for another request hash or request id 6, a verdict or reason out of rule 6,
+/// a signer kid that is not this term key 16, a bad signature 14. "applied" counts once the request id is seen
+/// in a requests entry at or below the head. out: verdict u32, reason u32, head pos (14), head id, time u64,
+/// request id, request hash
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_mod_answer_open(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(modroute::mod_answer_open, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob, floor u32 (as stored after ktk_keeper_prepare), ban
+/// record (the one stored with this entry: as ktk_keeper_apply or ktk_keeper_dispute gave it), term key seed,
+/// store blob (the keeper's own, which holds every entry it signed before publishing it), entry type u32 (4
+/// requests, 6 continuity, 7 dispute; another gives 6), pos, prev, time u64, period u32, plaintext, term key
+/// (32, of the term the dispute's certificate names; empty but for 7), applied rollover (7 kind 2: the one
+/// the continuity entry carries; empty otherwise). Signs only at the stored floor (20 below, 92 above), at
+/// seq 1 and up (17), and only where the store holds nothing this term key signed at pos or later in its
+/// term (94: a second signature forks the chain; publish the stored entry). prev must be held at seq - 1
+/// (18), the term start at seq 0 must name this key (16), the keeper's newest epoch must be the one in force
+/// after prev (19), and the period must be that of the time (the genesis P, 0 with history on) and not below
+/// prev's (20): with history off stamp time = max(clock, P x start period, P x repair period) as
+/// ktk_keeper_due gives it (5.6). The plaintext, at most 32,736 B (3), is checked by its type: requests 7.2
+/// (1 to 64 by the 7.1 rules, this cid, no request id twice; a line whose last ban or lift here is a ban is
+/// in the ban record, one lifted is not, else 6); continuity 10.3 (1,705 B, version 1, a rollover for this
+/// cid with its three signatures; the door checks old Mc); dispute 10.7 as ktk_keeper_dispute (claim keys
+/// at issue 15) and its line frozen in the record (6). Sealed under the log key of (newest epoch, period),
+/// salt drawn inside. out: entry (wire), entry id. Store the entry, the record and the floor before
+/// publishing (AO-4)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_entry(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(entries::keeper_entry, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob, store blob (the keeper's own, holding the void),
+/// now u64. Where ktk_keeper_repair signs after a void (8.2, 5.6, Amendment 41): the keeper's rekeys from its
+/// newest epoch back to the resolved one are walked through the store (29 when one is not held, 19 when the
+/// walk never meets the resolved epoch, 3 past 64 voided rekeys), and the period is the highest of the
+/// clock's, the resolved head's and that of every rekey off the resolved path the store holds (the walk's
+/// and any other branch members may have applied) whose time is within D of now. out: period u32,
+/// time u64, pos (14, the head's next), prev (the resolved head), epoch (the resolved one), voided rekeys
+/// u32 (0 when the tree is still on the resolved chain). Store the period as the floor, then call
+/// ktk_keeper_repair
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_repair_stamp(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(repair::keeper_repair_stamp, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob (its tree may be a voided branch's), store blob,
+/// now u64, floor u32 (as stored after ktk_keeper_repair_stamp), term key seed (the key in force, else 16),
+/// display epoch u32, read auth (32, ignored as in ktk_keeper_first_keying), ban record (empty for none),
+/// lines the resolved chain keeps (each 68 B: line head, live key, leaf u32), shut out (32 B keys,
+/// concatenated: the removed set, the restate's shut out keys, every voided rollover's old key). The
+/// keeper's fallback after a void (8.2, 7.4): a rebuild (kind 3) of a tree at the blob's depth that holds
+/// only the lines' leaves, resting on the resolved epoch after the resolved head, stamped as
+/// ktk_keeper_repair_stamp (signed at the floor: 92 below the stamp's period). Every key is fresh: a removed
+/// line, a voided newcomer and a voided rollover's old leaf hold nothing that opens it. A line whose head is
+/// in the ban set or named there, or whose head or live key is shut out, gives 6, as does a leaf twice; no
+/// lines gives 6. With history on its link carries the resolved epoch's keys, opened back through the voided
+/// rekeys' links. The digest window is dropped (open a new one after it). Handed out only when the store
+/// takes it as the new head (19 if not). out: as ktk_keeper_rekey; then seal to each kept line with
+/// ktk_keeper_rebuild_seals (certificates of this term, as ktk_keeper_certificates issues them)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_repair(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(repair::keeper_repair, inp, len, out, out_len) }
+}
+
+/// in: cid, continuity plaintext (1,705 B), old certificate (294 B), term key (32, of the term the
+/// certificate names). A member's check of another member's continuity entry (10.3): version 1, a rollover
+/// for this cid with its three signatures, the certificate for this cid and old Mc under that term key, RK
+/// opening its rollover commitment; any failure gives 6. That old Mc is a live line is the caller's roster
+/// check. out: old Mc, Mc', new rollover commitment, new mention commitment
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_continuity_check(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(repair::continuity_check, inp, len, out, out_len) }
+}
+
+/// in: cid, store blob (the keeper's own, as after ktk_keeper_repair), now u64, floor u32 (as stored), term
+/// key seed (the key in force, else 16), issued u64, period u32, ban record (empty for none), shut out (32 B
+/// keys, concatenated, as ktk_keeper_repair takes them), list of lines (at most 1,024), each: line head (32),
+/// the line's prior certificate (294, of any term whose start is on the resolved chain), role u32, name (up to
+/// 64 B), avatar seed (16). Issues each line a certificate (10.4) under the term key in force, in the term of
+/// the start in force: Mc, mention commitment and rollover commitment are the prior certificate's (it must
+/// verify under the term key of its own term, 16 if none on the resolved chain), role, name and avatar seed
+/// the caller's, issued time the one given. The period must be the issued time's (genesis P; 0 with history
+/// on), not below the resolved head's (20) and equal to the floor (20 below it, 92 above: store the higher
+/// floor first), as for the keeper's entries (5.6). A line whose head is banned, frozen or named in the ban
+/// record, or whose head or live key (the prior Mc) is shut out, gives 6, as do a live key twice, a role code
+/// not in 1.4, a frozen or disputed chain and no term start in force. The X-Wing key is not in a certificate:
+/// it goes to ktk_keeper_rebuild_seals beside the certificate. out: list of certificates (294 each), in input
+/// order
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_certificates(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(certissue::keeper_certificates, inp, len, out, out_len) }
+}
+
+/// in: first owner key seed (32, signs the genesis as O_0), chain seed S (32), genesis salt (16), community
+/// type u32 (1 private tree, 2 public, 3 official), history u32 (0 off, 1 on), clock period P u32 (history off:
+/// 300, 900 or 3,600; history on: 0; 20 otherwise), the 64 ML-DSA-65 public keys pk_1 to pk_64 (1,952 B each,
+/// concatenated, 124,928 B), each from KeyGen_internal(q_k) with q_k as ktk_owner_key gives it. The library
+/// hashes them to r_k, builds the owner chain to c_1 (4.2) and signs the genesis (4.1) with O_0; it cannot
+/// check that a pk_k is the key of its q_k, and a wrong one is in the genesis for good. out: genesis entry
+/// (wire, 350 B), cid, genesis entry id
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_genesis(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(create::genesis, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob, clock period P u32 (as in the genesis: 0 with history
+/// on, 20 otherwise), the keeper's newest rekey entry (wire, as ktk_keeper_first_keying, ktk_keeper_rekey or
+/// ktk_keeper_repair gave it; 29 when its id is not the blob's newest epoch), day u32 (UTC day number). The
+/// mention seed M_d of 8.8 for a join packet built on day d while the keeper holds no member path: the
+/// rekey's own ER when it is a rebuild (kind 3, also the first keying) made on day d, the ER in force at
+/// 00:00:00 UTC of day d when the rekey was made before that day; 29 when that ER is older than the newest
+/// rekey (a path, grow or repair rekey made on day d, or a day before the rekey's). out: mention seed, epoch
+/// id, period u32 of the ER it is from
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_keeper_mention_seed(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(create::keeper_mention_seed, inp, len, out, out_len) }
+}
+
+/// in: cid, offered descriptor, held descriptor (empty for none), now u64 (the caller's corrected clock, unix
+/// seconds). Both are checked as ktk_descriptor_check. ktk_descriptor_newer at a clock (5.6): an offered one
+/// whose time (the newest owner step or start header it carries) is more than D = 3 h after now is held:
+/// neither judged nor taken, even with nothing held; keep it and offer it again once the clock is within D.
+/// out: newer u32 (1: keep the offered one), dispute count? u32 (as ktk_descriptor_newer), held u32 (1: the
+/// offered one is held)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_descriptor_newer_at(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(newest::descriptor_newer_at, inp, len, out, out_len) }
+}
+
+/// in: cid, kept descriptor (the one the app acts on, checked as ktk_descriptor_check; empty for none), now
+/// u64 (corrected clock, unix seconds), list of offered descriptors (up to 1,024, as relays serve them). From
+/// the kept one, the newest by the spec order (11.2) among the offered ones not held (5.6), step by step along
+/// the line; the kept one stays on a tie or an owner dispute. Offered ones that do not check or are another
+/// community's are counted, not refused. The pick does not depend on the list's order. out: pick? u32 (the
+/// index of the offered one now current; empty: the kept one stays), dispute count? u32 (the lowest owner
+/// count where an offered one splits from the current one with a transfer there, 4.3), held u32 (offered ones
+/// more than D ahead: keep them, offer them again later), bad u32
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_descriptor_current(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(newest::descriptor_current, inp, len, out, out_len) }
+}
+
+/// in: cid, store blob, now u64 (corrected clock, unix seconds), kept heartbeat (the newest the app keeps;
+/// empty for none), list of offered heartbeats (up to 1,024). A heartbeat counts when it is this cid's, under
+/// the start in force (its head at the start's rotations and term, TK-8) and signed by its term key, keeper
+/// admin key or a voter in the set (11.1); one whose time (with history off the start of its ER's period too,
+/// whichever is later) is more than D = 3 h after now is held (5.6). The newest offered one not held replaces
+/// the kept one only when later; of two at one time the smaller bytes win, whatever the order. No start in
+/// force: 29. out: pick? u32 (index of the offered one now newest; empty: the kept one stays), kept u32 (1:
+/// the kept one still counts), held u32, bad u32, time? u64 (of the newest that counts)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_heartbeat_newest(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(newest::heartbeat_newest, inp, len, out, out_len) }
+}
+
+/// in: cid, store blob, now u64 (corrected clock, unix seconds), kept running digest header (428 B, empty
+/// for none), list of offered headers (428 B each, from the prefix of top part 0; up to 1,024). A header counts when it is
+/// this cid's, running (a daily one is counted bad) and signed by the term key of the start at its
+/// (rotations, term) on the resolved chain (9.1); one whose window end (with history off the start of its
+/// end ER's period too, whichever is later) is more than D = 3 h after now is held (5.6). The latest window
+/// end not held replaces the kept one only when later; of two with one end the smaller bytes win. out: pick?
+/// u32, kept u32, held u32, bad u32, window end? u64 (of the newest that counts)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_digest_newest(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(newest::digest_newest, inp, len, out, out_len) }
+}
+
+/// in: cid, read-auth seed (32, as the member path, a join packet, a digest or a reader capsule holds it).
+/// The read-auth key pair of 8.5: sk = HKDF(seed, salt = cid, LBL("read-auth key") || u8 i), the first i
+/// with 0 < sk < n (the secp256k1 order). out: sk (32: answers a relay's NIP-42 challenge as a BIP-340 key),
+/// x-only public key (32: the one the rekey carries at 8.1 offset 60)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_read_auth_key(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(keys::read_auth_key, inp, len, out, out_len) }
+}
+
+/// in: chain seed S (32), genesis salt (16), first owner key O_0 (32). The owner chain's ML-DSA-65 keys from
+/// S alone (4.2): q_k as ktk_owner_key gives it, pk_k = KeyGen_internal(q_k) (FIPS 204 alg. 6), k = 1 to 64;
+/// no signing key leaves the call. out: pk_1 to pk_64 (1,952 B each, concatenated, 124,928 B: ktk_genesis's
+/// last field as it is), r_1 to r_64 (32 B each, H(LBL("owner pq") || pk_k): the hashes ktk_owner_chain
+/// takes)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_owner_pq_keys(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(create::owner_pq_keys, inp, len, out, out_len) }
+}
+
+/// in: cid, door public key (1,216: the door key of the day from the descriptor), day u32, gate kind u32 (1 work,
+/// 2 token), gate bytes (17 or 354), holder seed (32, the role key that holds bit 10 "view admin log"), time u64
+/// (the holder's clock), cursor u64 (0 from the newest entry), filter u32 (0 all, 1 about the filter key, 2 done
+/// by the filter key), filter key (32, zero with filter 0, not zero with 1 and 2), from u64, to u64 (0 no bound;
+/// both set, from at or below to). One try of an admin log page request (7.1a point 10): door request type 4,
+/// 1,435 B, with a fresh reply key, reply secret and request id under the holder's signature ("admin log
+/// request"), sealed to the door key like a join and zero-padded to a 3,584 B door content (relay kind 4316). A
+/// filter or bound out of rule gives 6. out: door content, request (1,435), request hash, request id, reply seed,
+/// reply secret, reply tag (16, the page's `r` tag), door key id. Keep the seed and request until the page comes
+/// or an hour passes; each try calls again
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_log_request(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(adminlog::log_request, inp, len, out, out_len) }
+}
+
+/// in: cid, door seed (of the day the content names), door content. The keeper's side of an admin log page
+/// request (7.1a point 10): call it when ktk_door_open gives 10 (door request type 4). Another door request type
+/// gives 6, a cut request 1, a non-zero byte after it 27, a plaintext for another cid 12, a reply key not at issue
+/// 15, a filter or bound out of rule 6. The holder's signature is not checked here: ktk_log_page checks it with the
+/// key the holder kid names (a role key, the owner key, a code 5 key, or a roster key when the everyone role
+/// holds bit 10); a kid that names none gets no answer. out: request (1,435), request hash, holder kid, request
+/// id, time u64, cursor u64, filter u32, filter key, from u64, to u64, day u32, reply tag, gate kind u32, gate
+/// bytes
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_log_open(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(adminlog::log_open, inp, len, out, out_len) }
+}
+
+/// in: cid, term seed (the current term's), holder key (32, the key the holder kid names), request (1,435, from
+/// ktk_log_open), now u64 (the keeper's clock), may read u32 (1 when the key holds bit 10 at the keeper's current
+/// roles, the owner key and code 5 always; 0 otherwise; else 6), seen ids (16 B each: the request ids answered in
+/// the last 4 hours), head pos (14), head id (the keeper's head as it reads the log), log entries (a list, each as
+/// 7.1a point 10 c, any order; entries above the cursor or outside the filter may be left out). The keeper's
+/// checks in the order of 7.1a point 10 b: a kid that is not this key 16 or a bad signature 14 (no answer); time
+/// more than 3 h ahead refused reason 4, older than 1 h refused reason 5; a seen id 6 (no answer); may read 0
+/// refused reason 1; else a page: newest first, entries at or below a non-zero cursor that match the filter and
+/// bounds, at most 8 and 692 B. Entries carry no reason yet (one with a reason gives 6); a seq twice gives 8. The
+/// rate per holder kid stays the caller's. Signed by the term key ("admin log page"), sealed to the try's reply
+/// key, padded to 2,048 B, with the keeper's clock. out: verdict u32 (1 page, 2 refused), reason u32 (0, 1, 4 or
+/// 5), sealed page (2,048, the door answer's content, relay kind 4317), reply tag (its `r` tag), count u32, next
+/// cursor u64 (0 none)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_log_page(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(adminlog::log_page, inp, len, out, out_len) }
+}
+
+/// in: cid, reply seed, request (1,435, as sent), term key (32, of a start held at the head's rotations and
+/// term), sealed page. The holder's side (7.1a point 10): another length than 2,048 B or padding that is not
+/// zero gives 27, a page for another request hash or request id 6, a verdict or reason out of rule 6, more than 8
+/// entries or 692 B 3, an entry out of rule 6, 3 or 7, seq not falling or above the cursor 8, an entry outside
+/// the filter or bounds 6, a signer kid that is not this term key 16, a bad signature 14. A new term in the head:
+/// start again from cursor 0. out: verdict u32, reason u32, head pos (14), head id, time u64 (the keeper's
+/// clock), next cursor u64, entries (a list, each as 7.1a point 10 c, newest first)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_log_page_open(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(adminlog::log_page_open, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob, rekey entry (wire: the keeper's newest, as
+/// ktk_keeper_first_keying or ktk_keeper_rekey just gave it). The keeper's record of that rekey for late member
+/// keys (spec 18 O-5 f): call it after every keying while the move's late set is not empty and keep the records in
+/// keeper-local storage only (no backup, no device move, never on the admin channel or a second keeper device).
+/// Drop them all when the late set is empty, at the first keying's time + 14 days, or at any term start. An entry
+/// that is not the blob's newest gives 19, a root that does not match its KCV 34. out: record (131 B: kind u8, pos
+/// (14), time u64, signer kid (8), replaced epoch id, epoch id, period u32, root; integers big endian)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_late_root(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(latelist::late_root, inp, len, out, out_len) }
+}
+
+/// in: cid, community type u32, history u32, keeper blob (after the late join's own path rekey),
+/// term key seed, leaf u32 (the late member's), request (its join request), period u32 (its join packet's), now u64
+/// (the keeper's clock), list of records (ktk_late_root, from the first keying to the join's own rekey, in chain
+/// order). The `tl` of spec 18 O-5 d for one late member; whether it is in the late set (C1) is the caller's. Any
+/// refusal means a normal join (from the join on): history on 30, a rollover or a bad request 6 or 14, more than 900
+/// listed 3, no first keying first 6, a record not replacing the one before 18, another (rotations, term) 6 or term
+/// key 16, a last record that is not the blob's newest 19 or not a path rekey 6, now at or past the first keying's
+/// time + 14 days or a period below the join's 20, a leaf that is not a member 29, a node that still holds a listed
+/// root KTK_ERR_LIVE_ROOT (fail closed). out: list of pieces (1 to 6, 12,288 B each but the last): send each as a
+/// photo slice over the pairwise session only, never through the door; a resend of the same request sends the same
+/// bytes. LT binds the packet's ER, so a call after another rekey seals under another key; still keep the pieces
+/// and resend those
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_late_list(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(latelist::late_list, inp, len, out, out_len) }
+}
+
+/// in: cid, history u32, x-wing seed, request, enc, ciphertext (the late member's own join packet,
+/// as for ktk_join_packet_open), term key (the packet's), list of pieces (in order), list of rekey entries (wire,
+/// from the first keying to the one that made the packet's epoch, in chain order). The member's checks of spec 18
+/// O-5 e; any refusal drops the whole list and the member keeps its normal join: pieces out of shape 6 or 3, a rekey
+/// entry not signed by the term key 16 or 14, a list signature 14, another cid 12, ER or request 6, a length that is
+/// not one class or padding not zero 27, an open that fails 28, count 0 6 or above 900 3, entries that are not the
+/// chain from the first keying up to the packet's epoch 6, 18 or 19, a root not matching its header's KCV 34. out:
+/// list of entries (68 B each: epoch id, period u32 big endian, root; open each with ktk_missed_keys). Keep them out
+/// of every backup; drop each once that epoch's posts are fetched and opened, or at the first keying + 14 days.
+/// Keep the seed, enc and ciphertext of the join packet until the list is read or given up
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_late_open(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(latelist::late_open, inp, len, out, out_len) }
+}
+
+/// in: cid, reply secret (32, the try's: a join's or rollover's from ktk_join_request or ktk_rollover_request,
+/// a moderator's from ktk_mod_request, a log try's from ktk_log_request). The door answer's `r` tag (10.2, 3
+/// `reply`): the first 16 B of H(LBL("reply") || cid || reply secret), one rule for every door request type. Ask
+/// the door stream (relay kind 4317) for this tag only. A cid or secret of another length gives 90. out: reply tag (16)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_reply_tag(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(door::reply_tag, inp, len, out, out_len) }
+}
+
+/// in: owner seed s_r (the seed of O(r), the owner key of the newest owner step the app has seen in a published
+/// descriptor), label u32 (1 discover listing, 2 discover withdraw), msg (34 to 65,536 B: cid, count r u16 big
+/// endian, then the object's own bytes). Signs `Sign(O(r), label, msg)` under SIG-1 (spec 11.4); any other label
+/// gives 6, a msg over 65,536 B 3, one under 34 B 1. The library does not read the cid or the count: sign at count
+/// r only once a descriptor carries step r. Same input, same bytes. out: signature (64)
+///
+#[doc = doc_call!()]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ktk_outside_sign(
+    inp: *const u8,
+    len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> i32 {
+    // SAFETY: the caller's contract is call's
+    unsafe { call(outside::outside_sign, inp, len, out, out_len) }
 }

@@ -90,7 +90,18 @@ pub(crate) fn join_request(inp: &[u8]) -> Result<Out, Code> {
     Ok(w.done())
 }
 
-fn gate(kind: u32, b: &[u8]) -> Result<Gate, Code> {
+/// in: cid, reply secret (32). out: reply tag (16)
+pub(crate) fn reply_tag(inp: &[u8]) -> Result<Out, Code> {
+    let mut r = Reader::new(inp);
+    let cid = r.array()?;
+    let secret = Zeroizing::new(r.array::<32>()?);
+    r.end()?;
+    let mut w = Writer::default();
+    w.bytes(&ktk::modroute::reply_tag(&cid, &secret));
+    Ok(w.done())
+}
+
+pub(crate) fn gate(kind: u32, b: &[u8]) -> Result<Gate, Code> {
     match kind {
         1 => {
             let a: [u8; 17] = b.try_into().map_err(|_| FRAMING)?;
@@ -104,7 +115,7 @@ fn gate(kind: u32, b: &[u8]) -> Result<Gate, Code> {
     }
 }
 
-fn gate_out(g: &Gate) -> (u32, Vec<u8>) {
+pub(crate) fn gate_out(g: &Gate) -> (u32, Vec<u8>) {
     match g {
         Gate::Work { nonce, difficulty } => {
             let mut v = nonce.to_vec();
@@ -193,6 +204,11 @@ pub(crate) fn join_packet_open(inp: &[u8]) -> Result<Out, Code> {
             at: p.head.pos,
             kid: label::kid(&term),
             start: None,
+            // the keeper's newest rekey's seed; the one before it a joiner never saw
+            seeds: Some(crate::tree::Seeds {
+                current: p.read_auth_seed.clone(),
+                previous: None,
+            }),
         }
         .encode(),
     )

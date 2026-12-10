@@ -260,14 +260,14 @@ fn part_day_members_keep_the_start_root() {
     assert_eq!(s, 1);
     assert_eq!(
         u32le(&a[4..8]),
-        2,
+        4,
         "a daily digest keeps the next window's start root"
     );
     let (gone, _, _) = catch_up(&w.members[1], &d, Some(&w.r3)).unwrap();
     let online = advance(&apply(&apply(&w.members[0], &w.r2).unwrap(), &w.r3).unwrap(), 6);
-    assert_eq!(u32le(&online[4..8]), 1, "rekeys alone give no start root");
+    assert_eq!(u32le(&online[4..8]), 3, "rekeys alone give no start root");
     let (on, s, _) = catch_up(&online, &d, None).unwrap();
-    assert_eq!((s, u32le(&on[4..8])), (2, 2));
+    assert_eq!((s, u32le(&on[4..8])), (2, 4));
     // day 2: leaf 1 removed at period 7, leaf 6 joined at period 8, the daily digest at period 9
     let r4 = rekey(&d.keeper, 1, &[1], &[], 5, &w.r3.epoch, 7).unwrap();
     let r5 = rekey(&r4.keeper, 1, &[], &[6], 6, &r4.epoch, 8).unwrap();
@@ -277,7 +277,7 @@ fn part_day_members_keep_the_start_root() {
     assert!(h2.list && h2.list_len == 2);
     // online in the morning: applied r4 itself, then away
     let morning = apply(&a, &r4).unwrap();
-    assert_eq!(u32le(&morning[4..8]), 2, "a rekey carries the start root");
+    assert_eq!(u32le(&morning[4..8]), 4, "a rekey carries the start root");
     let (b, s, items) = catch_up(&morning, &d2, Some(&r5)).unwrap();
     assert_eq!(s, 1);
     assert_eq!(items.len(), 2);
@@ -290,9 +290,26 @@ fn part_day_members_keep_the_start_root() {
         keys_of(&advance(&all_day, 9), &r5.epoch)
     );
     assert_eq!(keys_of(&b, &r5.epoch), keys_of(&advance(&all_day, 9), &r5.epoch));
-    // online and ticked past the start period, no rekey applied
-    let (_, s, items) = catch_up(&advance(&a, 7), &d2, Some(&r5)).unwrap();
+    // read-auth after a digest: the end epoch's seed from the extras; the one before only when the end rekey
+    // replaced the member's own epoch
+    let ra = |m: &[u8]| {
+        let w = Writer::default().bytes(&CID).u32(0).bytes(m).done();
+        fields(&ffi(ktk_member_read_auth, &w).unwrap())
+    };
+    let off60 = |r: &Rk| {
+        ktk::rekey::RekeyHeader::parse(&ktk::entry::Entry::parse(&r.wire).unwrap().body)
+            .unwrap()
+            .read_auth
+            .to_vec()
+    };
+    assert_eq!((ra(&b)[2].clone(), ra(&b)[5].clone()), (off60(&r5), off60(&r4)));
+    let (jumped, s, items) = catch_up(&advance(&a, 7), &d2, Some(&r5)).unwrap();
     assert_eq!((s, items.len()), (1, 2));
+    assert_eq!(ra(&jumped)[2], off60(&r5));
+    assert!(
+        ra(&jumped)[5].is_empty(),
+        "two rekeys jumped: the one before is not known"
+    );
     // the online member that took day 1's digest at its end opens day 2's list too
     let (_, s, _) = catch_up(&apply(&on, &r4).unwrap(), &d2, Some(&r5)).unwrap();
     assert_eq!(s, 1);
@@ -302,17 +319,18 @@ fn part_day_members_keep_the_start_root() {
     // removed in the window: its start root opens nothing
     assert_eq!(catch_up(&gone, &d2, Some(&r5)).err(), Some(KTK_ERR_NOT_HELD));
     // the next window starts at d2's end: the member keeps that root, not day 1's
-    assert_eq!(u32le(&b[4..8]), 2);
+    assert_eq!(u32le(&b[4..8]), 4);
     let r6 = rekey(&d2.keeper, 1, &[], &[7], 7, &r5.epoch, 10).unwrap();
     let r = digest(&r6.keeper, 2, 3 * DAY + 3 * 3600, 8, 11).unwrap();
     assert_eq!(DigestHeader::parse(&r.header).unwrap().start_er, h2.end_er);
     let (c, s, items) = catch_up(&apply(&b, &r6).unwrap(), &r, Some(&r6)).unwrap();
     assert_eq!((s, items.len()), (1, 1));
-    // a running digest keeps the start root it used
-    assert_eq!(u32le(&c[4..8]), 2);
+    // a running digest keeps the start root it used, and the seeds of an epoch it did not move
+    assert_eq!(u32le(&c[4..8]), 4);
+    assert_eq!(ra(&c), ra(&apply(&b, &r6).unwrap()));
     // a rebuild in the window drops it: that digest comes without the list (9.1)
     let rb = rekey(&d2.keeper, 3, &[], &[], 7, &r5.epoch, 10).unwrap();
-    assert_eq!(u32le(&rebuilt_member(&rb, 0, false, &b).unwrap()[4..8]), 1);
+    assert_eq!(u32le(&rebuilt_member(&rb, 0, false, &b).unwrap()[4..8]), 3);
     // a bent or cut version 2 blob is refused, and so is one with history on
     assert_eq!(catch_up(&b[..b.len() - 1], &d2, None).err(), Some(KTK_ERR_BLOB));
     let info = |h: u32| {
@@ -504,7 +522,7 @@ fn history_on_and_a_grow() {
         .bytes(&tp);
     let g = fields(&ffi(ktk_member_digest, &w.done()).unwrap());
     assert_eq!(u32le(&g[1]), 0);
-    assert_eq!(u32le(&g[0][4..8]), 1, "history on keeps no start root");
+    assert_eq!(u32le(&g[0][4..8]), 3, "history on keeps no start root");
     let info = fields(
         &ffi(
             ktk_member_info,

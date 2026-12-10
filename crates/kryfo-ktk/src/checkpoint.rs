@@ -284,11 +284,22 @@ impl State {
             }
         }
         for x in &d.bans {
-            if x.kind == 0 {
+            match x.kind {
                 // a lift takes the ban out (Amendment 11); a frozen line stays frozen
-                self.bans.remove(&(x.line, 1));
-            } else {
-                self.bans.insert((x.line, x.kind));
+                0 => {
+                    self.bans.remove(&(x.line, 1));
+                }
+                // a frozen line stays frozen: a ban of it changes nothing
+                1 => {
+                    if !self.bans.contains(&(x.line, 2)) {
+                        self.bans.insert((x.line, 1));
+                    }
+                }
+                // a freeze replaces a ban of the line: one item per line
+                _ => {
+                    self.bans.remove(&(x.line, 1));
+                    self.bans.insert((x.line, 2));
+                }
             }
         }
         for x in &d.timeouts {
@@ -376,8 +387,9 @@ impl State {
 }
 
 /// the net change from `before`, the state the previous checkpoint committed to, to `now` (9.3), as the
-/// delta's items say it. None when one has no item for it: a frozen line that is no longer frozen, or a
-/// line that needs two items (frozen and banned, or frozen and lifted, in one window)
+/// delta's items say it. a banned line frozen since is one kind 2 item, which replaces the ban. None when
+/// one has no item for it: a frozen line that is no longer frozen, or a state holding a line as banned and
+/// frozen at once
 pub fn delta(before: &State, now: &State, time: u64) -> Option<Delta> {
     let (b, n) = (before.at(time), now.at(time));
     let mut d = Delta::default();
@@ -417,18 +429,18 @@ pub fn delta(before: &State, now: &State, time: u64) -> Option<Delta> {
     for l in lines {
         let has = |s: &State, kind: u8| s.bans.contains(&(l, kind));
         let (b1, b2, n1, n2) = (has(&b, 1), has(&b, 2), has(&n, 1), has(&n, 2));
-        if b2 && !n2 {
+        if (b2 && !n2) || (n1 && n2) {
             return None;
         }
         let mut items = Vec::new();
-        if b1 && !n1 {
+        if n2 && !b2 {
+            // the freeze takes the ban with it
+            items.push(2);
+        } else if b1 && !n1 {
             items.push(0);
         }
         if n1 && !b1 {
             items.push(1);
-        }
-        if n2 && !b2 {
-            items.push(2);
         }
         match items[..] {
             [] => {}

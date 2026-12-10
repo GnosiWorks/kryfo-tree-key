@@ -1,0 +1,34 @@
+{
+ "what": "8.5 read-auth key: sk = HKDF(seed, salt = cid, LBL(\"read-auth key\") || u8 i), first 0 < sk < n; pub = x of sk*G",
+ "made_with": "python cryptography 46.0.5 (ec.derive_private_key on SECP256K1)",
+ "rows": [
+  {
+   "seed": "2a51c4d5f8117268ba3c7178205fcc4b963f550a44a9958248e47d39b06fd483",
+   "cid": "19eeedda761a95a781a193b44713485b615067a6af5473e382eb175a2c3a78ea",
+   "i": 0,
+   "sk": "5f53f59b75be59efe76f8ca0fb8b1bf0b15ec9e77d620a4f6a3fac8a1beab030",
+   "pub": "322b9c6f1974e9006367a32b33fcdb3808192dfecd7046f586fa2f252a91eba9"
+  },
+  {
+   "seed": "01f8054d16971861299f9f56ec93a30d64f87e0a53b8d0900259cc1dc1c826ba",
+   "cid": "72f6159751b14279606ed95679d48657bc1353aeb1f4a6586dbda594205d5f0d",
+   "i": 0,
+   "sk": "cdac7094597282e46ee6fff9bfdf167efdb9de08569ece2abcc0c920385f7699",
+   "pub": "bfd3420170136e585966d73a2e5ce3c63e90a572786fdc3e4ce9f1887b0f9561"
+  },
+  {
+   "seed": "fdd88a767ab23bb762eaf3db073e9139c98289d0a61731b0cd99b428a173fffd",
+   "cid": "44bfeb8506dec6572bf03df0a65d79331ac2cacdd3604e58ec53d9d6b378e6b6",
+   "i": 0,
+   "sk": "2cd393216f07310293e73c9e540143310e7b267e01c3df21edbfe4103acde428",
+   "pub": "3f90ec1281f2343b708d6371ec507e6b62839105cded52066dc7f6b641b083b8"
+  },
+  {
+   "seed": "b2530ed9f467545851adf3f5297741da3a73ad14d098102d59cf1c3869b8adf0",
+   "cid": "9136f045931bddcac65430680ddf9d23ae1e03652f6701516ce994bf5169d6ee",
+   "i": 0,
+   "sk": "f674faf7119a1266c07f31f14cab27e0a319665b12d422b3f332fa66dfa5391d",
+   "pub": "6412b9f063b57e242cc75aac8cf3628ff96189875e70767165fd4762e61ad7ad"
+  }
+ ]
+}

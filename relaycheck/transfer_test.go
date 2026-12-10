@@ -281,3 +281,33 @@ func TestV48EvidenceKind3(t *testing.T) {
 		}
 	}
 }
+
+// a bare transfer held from evidence owns its bytes: the caller's buffer may be reused after AddEvidence
+func TestEvidenceKind3KeepsItsOwnCopy(t *testing.T) {
+	b := baseChain(t)
+	x := val(t, "vectors-0.9.json", "V48_evidence_kind3")
+	raw := hx(t, x["transfer without its pin and rotation"])
+	c := chainOf(t, b.cid, b.genesis, b.ownerStart)
+	if err := c.AddEvidence(raw); err != nil {
+		t.Fatal(err)
+	}
+	held := map[*Entry][]byte{}
+	for _, es := range c.entries {
+		for _, e := range es {
+			held[e] = slices.Clone(e.Wire)
+		}
+	}
+	want := slices.Clone(c.Judge(1_796_000_000).OwnerEvidence)
+	for i := range raw {
+		raw[i] = 0xa5
+	}
+	for e, w := range held {
+		if !bytes.Equal(e.Wire, w) {
+			t.Fatalf("held entry %x changed with the caller's buffer", e.ID())
+		}
+	}
+	j := c.Judge(1_796_000_000)
+	if !j.Frozen || !bytes.Equal(j.OwnerEvidence, want) {
+		t.Fatal("judgement changed with the caller's buffer")
+	}
+}

@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 
 use crate::chain::{head_of, pos_of};
 use crate::door::history;
-use crate::tree::{Keeper, Member, Start, mode, rekey_ref};
+use crate::tree::{Keeper, Member, Seeds, Start, mode, rekey_ref};
 use crate::wire::{Reader, Writer};
 use crate::{Code, FRAMING, Out, VALUE, rand};
 
@@ -28,7 +28,7 @@ const PARTS: usize = 256;
 /// a missed-epoch list entry as 9.4 lays it out: epoch id, period u32 (big endian), root
 const MISSED_ITEM: usize = 68;
 
-fn keeper_in(r: &mut Reader) -> Result<([u8; 32], History, Keeper), Code> {
+pub(crate) fn keeper_in(r: &mut Reader) -> Result<([u8; 32], History, Keeper), Code> {
     let cid = r.array()?;
     let m = mode(r.u32()?)?;
     let h = history(r.u32()?)?;
@@ -222,15 +222,27 @@ pub(crate) fn member_digest(inp: &[u8]) -> Result<Out, Code> {
     }
     let path = window::catch_up(&m.path, d, &f.wraps)?;
     // the end epoch's own rekey entry gives the chain position and signer follows() reads later
-    let (at, kid) = if d.end_er.epoch == m.epoch {
-        (m.at, m.kid)
+    let (at, kid, seeds) = if d.end_er.epoch == m.epoch {
+        (m.at, m.kid, m.seeds.clone())
     } else {
         let key = entry_term.ok_or(Code::from(Error::NotHeld))?;
         let x = rekey_ref(&cid, &key, entry)?;
         if x.id != d.end_er.epoch || x.pos > d.end_head.pos {
             return Err(Error::Epoch.into());
         }
-        (x.pos, x.kid)
+        // the end epoch's read-auth seed from the extras, sealed under R(end ER); the one before is the held
+        // current only when that rekey replaced the member's own epoch
+        let extras = d.open_extras(path.root())?;
+        let previous = m
+            .seeds
+            .clone()
+            .filter(|_| x.replaces == m.epoch)
+            .map(|s| s.current);
+        let seeds = Seeds {
+            current: extras.read_auth_seed.clone(),
+            previous,
+        };
+        (x.pos, x.kid, Some(seeds))
     };
     // R(start ER): from the start root the blob kept (9.4), else from a path still at the
     // start epoch at or below the start period; none after history on
@@ -283,6 +295,7 @@ pub(crate) fn member_digest(inp: &[u8]) -> Result<Out, Code> {
             at,
             kid,
             start,
+            seeds,
         }
         .encode(),
     )

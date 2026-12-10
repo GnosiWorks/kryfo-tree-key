@@ -168,6 +168,31 @@ pub fn pq_hash(pk: &[u8]) -> [u8; 32] {
     hl("owner pq", &[pk])
 }
 
+/// an ml-dsa-65 public key (FIPS 204, table 2)
+pub const PQ_PUBLIC_LEN: usize = 1952;
+
+/// pk_k = ML-DSA-65.KeyGen_internal(q_k) (FIPS 204 alg. 6), the public half only; the signing key is
+/// dropped (and zeroed) here
+#[cfg(feature = "owner-pq")]
+pub fn pq_public(q: &[u8; 32]) -> [u8; PQ_PUBLIC_LEN] {
+    use ml_dsa::{Keypair as _, MlDsa65, Seed, SigningKey};
+    use zeroize::Zeroize;
+    let mut xi = Seed::from(*q);
+    let sk = SigningKey::<MlDsa65>::from_seed(&xi);
+    xi.zeroize();
+    let mut pk = [0u8; PQ_PUBLIC_LEN];
+    pk.copy_from_slice(&sk.verifying_key().encode());
+    pk
+}
+
+/// pk_1 to pk_64 of the chain from S (4.2): q_k from s_k as pq_seed, s_k as owner_seed
+#[cfg(feature = "owner-pq")]
+pub fn pq_publics(chain_seed: &[u8; 32], g_salt: &[u8; 16], o0: &PublicKey) -> Vec<[u8; PQ_PUBLIC_LEN]> {
+    (1..=u32::from(caps::OWNER_ROTATIONS))
+        .map(|k| pq_public(&pq_seed(&owner_seed(chain_seed, g_salt, o0, k))))
+        .collect()
+}
+
 /// c_k = H(LBL("owner chain") || O_k || r_k || c_k+1)
 pub fn chain_link(o_k: &PublicKey, r_k: &[u8; 32], next: &[u8; 32]) -> [u8; 32] {
     hl("owner chain", &[o_k, r_k, next])

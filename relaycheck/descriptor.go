@@ -60,6 +60,10 @@ type Descriptor struct {
 	// the write key of the current term's start: the key the relay gates door answers on (TK-8, Amendment 25)
 	WriteKey [32]byte
 	TermKey  [32]byte
+	// O(r) at the steps carried, set only by ParseDescriptor
+	ownerCount uint16
+	ownerKey   [32]byte
+	checked    bool
 }
 
 // roundCount is two significant digits rounded down, exact below 100 (11.2)
@@ -123,51 +127,19 @@ func ParseDescriptor(b []byte) (*Descriptor, error) {
 	if rc > capRotations {
 		return nil, Cap
 	}
-	// O(0) to O(rc), the id each count pins, the void position of step k at index k
-	keys := [][32]byte{g.OwnerKey}
-	pins := [][32]byte{ge.ID()}
-	voids := []*Pos{nil}
-	var newestTransfer *Transfer
-	commitment := g.ChainHead
-	for k := 1; k <= rc; k++ {
+	l := newLine(d.Cid, g, ge.ID())
+	for range rc {
 		// self-delimited by the header's body length and an empty trailer
 		e, err := readEntry(r)
 		if err != nil {
 			return nil, err
 		}
-		if int(e.Pos().Rotations) != k {
-			return nil, Position
+		if err := l.add(e); err != nil {
+			return nil, err
 		}
-		if !e.Trailer.Empty() {
-			return nil, Trailer
-		}
-		newestTransfer = nil
-		var vp Pos
-		switch e.Type() {
-		case TypeRotation:
-			x, err := checkRotation(e, d.Cid, commitment, pins[k-1])
-			if err != nil {
-				return nil, err
-			}
-			keys = append(keys, x.OwnerKey)
-			commitment = x.Next
-			vp = x.voidPos(uint16(k))
-		case TypeTransfer:
-			x, err := checkTransfer(e, d.Cid, commitment, pins[k-1], keys[k-1])
-			if err != nil {
-				return nil, err
-			}
-			keys = append(keys, x.NewOwner)
-			commitment = x.NewHead
-			vp = x.voidPos()
-			newestTransfer = x
-		default:
-			return nil, Value
-		}
-		pins = append(pins, e.ID())
-		voids = append(voids, &vp)
 		d.Rotations = append(d.Rotations, e)
 	}
+	keys, pins, voids, newestTransfer := l.keys, l.pins, l.voids, l.newestTransfer
 	sc := int(r.u8())
 	if r.err != nil {
 		return nil, r.err
@@ -290,7 +262,63 @@ func ParseDescriptor(b []byte) (*Descriptor, error) {
 	if err := verify(d.TermKey[:], "descriptor", b[:len(b)-64], b[len(b)-64:]); err != nil {
 		return nil, err
 	}
+	d.ownerCount, d.ownerKey, d.checked = uint16(rc), keys[rc], true
 	return d, nil
+}
+
+// line is the owner line of a descriptor, checked step by step oldest first (4.2, 4.3, 11.2): O(0) to O(k),
+// the id each count pins, the void position of step k at index k
+type line struct {
+	cid            [32]byte
+	keys, pins     [][32]byte
+	voids          []*Pos
+	commitment     [32]byte
+	newestTransfer *Transfer
+}
+
+func newLine(cid [32]byte, g *Genesis, gid [32]byte) *line {
+	return &line{cid: cid, keys: [][32]byte{g.OwnerKey}, pins: [][32]byte{gid}, voids: []*Pos{nil},
+		commitment: g.ChainHead}
+}
+
+// add checks the next step on the one before it
+func (l *line) add(e *Entry) error {
+	k := len(l.keys)
+	if k > capRotations {
+		return Cap
+	}
+	if int(e.Pos().Rotations) != k {
+		return Position
+	}
+	if !e.Trailer.Empty() {
+		return Trailer
+	}
+	l.newestTransfer = nil
+	var vp Pos
+	switch e.Type() {
+	case TypeRotation:
+		x, err := checkRotation(e, l.cid, l.commitment, l.pins[k-1])
+		if err != nil {
+			return err
+		}
+		l.keys = append(l.keys, x.OwnerKey)
+		l.commitment = x.Next
+		vp = x.voidPos(uint16(k))
+	case TypeTransfer:
+		x, err := checkTransfer(e, l.cid, l.commitment, l.pins[k-1], l.keys[k-1])
+		if err != nil {
+			return err
+		}
+		l.keys = append(l.keys, x.NewOwner)
+		l.commitment = x.NewHead
+		vp = x.voidPos()
+		l.newestTransfer = x
+	default:
+		return Value
+	}
+	l.pins = append(l.pins, e.ID())
+	l.voids = append(l.voids, &vp)
+	return nil
 }
 
 type orderKey struct {
@@ -323,14 +351,14 @@ func (d *Descriptor) NewerThan(held *Descriptor) error {
 		return Cid
 	}
 	n := len(held.Rotations)
-	if len(d.Rotations) < n {
+	if len(d.Rotations) < n || len(d.Starts) == 0 || len(held.Starts) == 0 {
 		return NotNewer
 	}
 	for i := range n {
 		a, b := d.Rotations[i], held.Rotations[i]
 		same := a.ID() == b.ID()
 		if i+1 == n && b.Type() != TypeTransfer {
-			same = a.Type() == TypeRotation && bytes.Equal(a.Body[:96], b.Body[:96])
+			same = a.Type() == TypeRotation && len(a.Body) >= 96 && len(b.Body) >= 96 && bytes.Equal(a.Body[:96], b.Body[:96])
 		}
 		if !same {
 			return NotNewer

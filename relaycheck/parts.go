@@ -90,6 +90,14 @@ func ParseDigestHeader(b []byte) (*DigestHeader, error) {
 	return x, nil
 }
 
+// digestOf reads the digest header at the front of a top part 0's prefix
+func digestOf(tp *Part) (*DigestHeader, error) {
+	if len(tp.Prefix) < digestHeaderLen {
+		return nil, Value
+	}
+	return ParseDigestHeader(tp.Prefix[:digestHeaderLen])
+}
+
 // ID is H(LBL("digest id") || bytes 0 to 363), without the signature (SIG-2)
 func (x *DigestHeader) ID() [32]byte { return hl("digest id", x.raw[:digestSigned]) }
 
@@ -147,7 +155,10 @@ func leafHash(items []byte) [32]byte { return sha256.Sum256(append([]byte{0}, it
 
 // treeOf is the RFC 6962 tree hash over leaf hashes
 func treeOf(hs [][32]byte) [32]byte {
-	if len(hs) == 1 {
+	switch len(hs) {
+	case 0:
+		return sha256.Sum256(nil)
+	case 1:
 		return hs[0]
 	}
 	k := 1
@@ -358,6 +369,9 @@ func (j *Judgement) CheckPart(b []byte) (*Part, error) { return j.CheckPartWith(
 func checkLeaf(p, tp *Part, o partObject, items []byte) error {
 	list := tp.Prefix
 	if o.digest {
+		if len(list) < digestHeaderLen {
+			return Value
+		}
 		list = list[digestHeaderLen:]
 	}
 	if len(list) == 0 {
@@ -450,10 +464,7 @@ func (j *Judgement) partObject(p, tp *Part) (partObject, error) {
 	if tp == nil {
 		return o, NotHeld
 	}
-	if len(tp.Prefix) < digestHeaderLen {
-		return o, Value
-	}
-	dh, err := ParseDigestHeader(tp.Prefix[:digestHeaderLen])
+	dh, err := digestOf(tp)
 	if err != nil {
 		return o, err
 	}

@@ -16,12 +16,25 @@ use crate::*;
 
 pub(crate) type Ext = unsafe extern "C" fn(*const u8, usize, *mut *mut u8, *mut usize) -> i32;
 
+/// the input in a heap block of its own whose last byte ends a 16 byte tag granule, so under heap tagging
+/// (mtecheck.sh) a read one byte past the end leaves the block and traps. the bytes start at the offset
+pub(crate) fn tail_aligned(inp: &[u8]) -> (Vec<u8>, usize) {
+    let pad = inp.len().wrapping_neg() & 15;
+    let mut b = Vec::with_capacity(pad + inp.len());
+    b.resize(pad, 0);
+    b.extend_from_slice(inp);
+    (b, pad)
+}
+
 /// one call through the abi: the output copied out and freed, or the code
 pub(crate) fn ffi(f: Ext, inp: &[u8]) -> Result<Vec<u8>, i32> {
     let mut p: *mut u8 = ptr::null_mut();
     let mut n = 0usize;
+    let (buf, at) = tail_aligned(inp);
+    let inp = &buf[at..];
     // SAFETY: inp is a live slice, p and n are writable locals
     let rc = unsafe { f(inp.as_ptr(), inp.len(), &mut p, &mut n) };
+    cover(f, rc);
     if rc != KTK_OK {
         assert!(p.is_null() && n == 0, "an error hands out no buffer");
         return Err(rc);
@@ -35,6 +48,23 @@ pub(crate) fn ffi(f: Ext, inp: &[u8]) -> Result<Vec<u8>, i32> {
     // SAFETY: p and n as the call handed them out, freed once
     unsafe { ktk_free(p, n) };
     Ok(v)
+}
+
+/// with MTECHECK_COVER set, a successful call appends its function's offset from ktk_free to that file, so
+/// mtecheck.sh can name every export that never succeeded
+fn cover(f: Ext, rc: i32) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("MTECHECK_COVER") else {
+        return;
+    };
+    if rc != KTK_OK {
+        return;
+    }
+    let base = ktk_free as unsafe extern "C" fn(*mut u8, usize) as usize;
+    let line = format!("{}\n", (f as usize).wrapping_sub(base) as isize);
+    let file = std::fs::OpenOptions::new().append(true).create(true).open(path);
+    file.and_then(|mut h| h.write_all(line.as_bytes()))
+        .expect("cover file");
 }
 
 /// every top level field of an output
@@ -218,6 +248,40 @@ fn empty(_: &[u8]) -> Result<Out, Code> {
     Ok(zeroize::Zeroizing::new(Vec::new()))
 }
 
+/// reads one byte past its input, the bug mtecheck.sh has to catch
+fn past_end(inp: &[u8]) -> Result<Out, Code> {
+    // SAFETY: none, on purpose: only the mtecheck plant calls this, where the read must trap
+    let b = unsafe { inp.as_ptr().add(inp.len()).read_volatile() };
+    Ok(zeroize::Zeroizing::new(vec![b]))
+}
+
+/// the checks behind mtecheck.sh, a no-op without MTECHECK. on: heap pointers carry tags.
+/// plant: a read one byte past a 33 byte input through `call`, which has to trap
+#[test]
+fn mte_probes() {
+    match std::env::var("MTECHECK").as_deref() {
+        Ok("on") => {
+            let held: Vec<Box<[u8; 24]>> = (0..8).map(|_| Box::new([0u8; 24])).collect();
+            let tags: Vec<usize> = held
+                .iter()
+                .map(|b| ((&raw const **b as usize) >> 56) & 15)
+                .collect();
+            assert!(
+                tags.iter().any(|&t| t != 0),
+                "heap pointers carry no tags: {tags:?}"
+            );
+        }
+        Ok("plant") => {
+            let (buf, at) = tail_aligned(&[7u8; 33]);
+            let (mut p, mut n) = (ptr::null_mut(), 0usize);
+            // SAFETY: a live slice and writable slots; the op itself reads past the end on purpose
+            let rc = unsafe { call(past_end, buf[at..].as_ptr(), 33, &mut p, &mut n) };
+            panic!("the read past the end did not trap (rc {rc})");
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn boundary_pointers_lengths_panics() {
     let mut p: *mut u8 = ptr::dangling_mut();
@@ -318,6 +382,127 @@ fn chain_insert_and_state_match_the_core() {
     )
     .unwrap();
     assert_eq!(fields(&empty), vec![0u32.to_le_bytes().to_vec()]);
+}
+
+fn entry_at(e: &Entry) -> Vec<u8> {
+    [&e.pos().bytes()[..], &e.id()[..]].concat()
+}
+
+/// a term 2 owner start on the term 1 start voids the rekey at (0, 1, 1): on_chain reads it off from the
+/// path, and door_again takes the request it applied once more; entries on the chain, above the head or
+/// not stored yet are dropped
+#[test]
+fn on_chain_and_door_again_through_the_abi() {
+    let c = v2();
+    let v = load("vectors-0.2.json");
+    let o0 = Keypair::from_seed(&a32(&hx(&v["keys"]["value"]["O_0 seed"])));
+    let ts = TermStart {
+        reason: Reason::Owner,
+        keeper_admin: c.adm[0].public(),
+        term_key: Keypair::from_seed(&TERM2_SEED).public(),
+        relay_write_key: seq(0xE0),
+        owner: Some(OwnerFields {
+            pinned_rotation: c.genesis.id(),
+            silence_minutes: 360,
+            step_minutes: 20,
+            vote_wait_seconds: 120,
+            voters: vec![c.adm[1].public(), c.adm[2].public(), c.adm[3].public()],
+        }),
+    };
+    let sh = StartHeader {
+        cid: c.cid,
+        rotations: 0,
+        term: 2,
+        base: c.start.id(),
+        time: T1 + 600,
+        epoch: [0; 32],
+        period: 0,
+    };
+    let s2 = term::build_owner_start(&sh, &ts, &o0);
+    let now = T1 + 3600;
+    let blob = ffi(ktk_store_new, &Writer::default().bytes(&c.cid).done()).unwrap();
+    let before = insert(
+        &c.cid,
+        &blob,
+        now,
+        &[c.genesis.encode(), c.start.encode(), c.rekey.encode()],
+        &[],
+    );
+    let on = |blob: &[u8], items: &[Vec<u8>]| {
+        let w = Writer::default()
+            .bytes(&c.cid)
+            .bytes(blob)
+            .u64(now)
+            .list(items.iter().map(|x| x.as_slice()))
+            .done();
+        fields(&ffi(ktk_store_on_chain, &w).unwrap())[0].clone()
+    };
+    let again = |blob: &[u8], applied: &[u8]| {
+        let w = Writer::default()
+            .bytes(&c.cid)
+            .bytes(blob)
+            .u64(now)
+            .bytes(applied)
+            .done();
+        u32le(&fields(&ffi(ktk_door_again, &w).unwrap())[0])
+    };
+    let unknown = |pos: Pos| [&pos.bytes()[..], &[0x5A; 32][..]].concat();
+    let ask = [
+        entry_at(&c.genesis),
+        entry_at(&c.start),
+        entry_at(&c.rekey),
+        unknown(Pos::new(0, 1, 1)),
+        unknown(Pos::new(0, 1, 2)),
+    ];
+    assert_eq!(on(&before[0], &ask), vec![2, 1, 1, 3, 0]);
+    assert_eq!(
+        again(&before[0], &entry_at(&c.rekey)),
+        0,
+        "a plain replay is dropped"
+    );
+    assert_eq!(again(&before[0], &[]), 0, "nothing applied yet");
+    let after = insert(&c.cid, &before[0], now, &[s2.encode()], &[]);
+    assert_eq!(after[1], vec![0, 0]);
+    let mut ask2 = ask.to_vec();
+    ask2.push(entry_at(&s2));
+    ask2.push(unknown(Pos::new(0, 2, 1)));
+    assert_eq!(on(&after[0], &ask2), vec![2, 2, 3, 3, 3, 1, 0]);
+    assert_eq!(
+        again(&after[0], &entry_at(&c.rekey)),
+        1,
+        "voided: taken once more"
+    );
+    assert_eq!(
+        again(&after[0], &entry_at(&s2)),
+        0,
+        "the new applying entry stands"
+    );
+    assert_eq!(again(&after[0], &unknown(Pos::new(0, 2, 1))), 0, "above the head");
+    // no state yet: nothing proven; a known id at another position, an item that is no (pos, id): refused
+    assert_eq!(on(&blob, &ask[..1]), vec![0]);
+    assert_eq!(again(&blob, &entry_at(&c.rekey)), 0);
+    let wrong = [&Pos::new(0, 1, 5).bytes()[..], &c.rekey.id()[..]].concat();
+    let w = Writer::default()
+        .bytes(&c.cid)
+        .bytes(&before[0])
+        .u64(now)
+        .list([&wrong[..]])
+        .done();
+    assert_eq!(ffi(ktk_store_on_chain, &w), Err(KTK_ERR_VALUE));
+    let w = Writer::default()
+        .bytes(&c.cid)
+        .bytes(&before[0])
+        .u64(now)
+        .bytes(&wrong[..45])
+        .done();
+    assert!(ffi(ktk_door_again, &w).is_err());
+    let w = Writer::default()
+        .bytes(&c.cid)
+        .bytes(&before[0])
+        .u64(now)
+        .list([&[][..]])
+        .done();
+    assert_eq!(ffi(ktk_store_on_chain, &w), Err(KTK_ERR_FRAMING));
 }
 
 #[test]
@@ -1017,6 +1202,7 @@ fn member_applies_a_repair() {
         at: Pos::new(0, 1, 1),
         kid: Keypair::from_seed(&TERM_SEED).kid(),
         start: None,
+        seeds: None,
     }
     .encode()
     .to_vec();
@@ -1029,6 +1215,16 @@ fn member_applies_a_repair() {
         .bytes(&[])
         .bytes(&list(&[part(&items)]));
     let m1 = ffi(ktk_member_apply, &w.done()).unwrap();
+    // the repair's read-auth seed, from the root at its period; a version 1 blob had none before it
+    let ra = fields(
+        &ffi(
+            ktk_member_read_auth,
+            &Writer::default().bytes(&CID).u32(0).bytes(&m1).done(),
+        )
+        .unwrap(),
+    );
+    assert_eq!(ra[0], *r.read_auth_seed);
+    assert!(ra[3].is_empty());
     let k = keys_of(&m1, &e.id());
     let want = ktk::epoch::EpochKeys::derive(
         &r.root,
@@ -1290,6 +1486,22 @@ fn history_on_rekeys_carry_the_link() {
         .bytes(&list(&r2.parts))
         .done();
     let a2 = ffi(ktk_member_apply, &w).unwrap();
+    // history on: the seed of each rekey, the first keying's moved back
+    let ra = |m: &[u8]| {
+        let w = Writer::default().bytes(&CID).u32(1).bytes(m).done();
+        fields(&ffi(ktk_member_read_auth, &w).unwrap())
+    };
+    let off60 = |wire: &[u8]| {
+        ktk::rekey::RekeyHeader::parse(&Entry::parse(wire).unwrap().body)
+            .unwrap()
+            .read_auth
+            .to_vec()
+    };
+    assert_eq!(ra(&a)[2], off60(&r1.wire));
+    assert_eq!(
+        (ra(&a2)[2].clone(), ra(&a2)[5].clone()),
+        (off60(&r2.wire), off60(&r1.wire))
+    );
     let w = Writer::default()
         .bytes(&CID)
         .u32(1)
@@ -1671,6 +1883,7 @@ impl DeepRepair {
             at: Pos::new(0, 1, 1),
             kid: Keypair::from_seed(&TERM_SEED).kid(),
             start: None,
+            seeds: None,
         }
         .encode()
         .to_vec();
@@ -1840,6 +2053,7 @@ fn a_voided_branch_member_takes_the_repair() {
             at,
             kid: Keypair::from_seed(by).kid(),
             start: None,
+            seeds: None,
         }
         .encode()
         .to_vec();

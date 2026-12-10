@@ -411,6 +411,10 @@ func (c *Chain) waits(e *Entry) bool {
 		_, ok := c.entries[e.Header.Prev]
 		return !ok
 	case e.Type() == TypeTransfer:
+		// a descriptor's transfer is on the line already; its base is the joiner's to fetch (JN-1)
+		if c.seeded[e.ID()] {
+			return false
+		}
 		x, err := ParseTransfer(e.Body)
 		if err != nil {
 			return false
@@ -483,14 +487,14 @@ func (j *Judgement) DigestReplaces(top0, held []byte) (bool, error) {
 	if !p.isTop0() || p.Type != PartRunning {
 		return false, Value
 	}
-	x, err := ParseDigestHeader(p.Prefix[:digestHeaderLen])
+	x, err := digestOf(p)
 	if err != nil {
 		return false, err
 	}
 	var newest *DigestHeader
 	if held != nil {
-		if hp, err := ParsePart(held); err == nil && len(hp.Prefix) >= digestHeaderLen {
-			if h, err := ParseDigestHeader(hp.Prefix[:digestHeaderLen]); err == nil {
+		if hp, err := ParsePart(held); err == nil {
+			if h, err := digestOf(hp); err == nil {
 				if h.Type != 2 {
 					return false, Value
 				}
@@ -521,11 +525,11 @@ func (j *Judgement) CheckEvidence(b []byte) error {
 		if err != nil {
 			return err
 		}
-		k := int(a.Pos().Rotations) - 1
-		if k >= len(j.o.versions) {
+		commitment, versions, key, ok := j.o.below(a.Pos().Rotations)
+		if !ok {
 			return NotHeld
 		}
-		return fe.checkOwnerSteps(j.o.commits[k], j.o.versions[k], j.o.keys[k])
+		return fe.checkOwnerSteps(commitment, versions, key)
 	}
 	if fe.Kind == EvidenceVotes {
 		a, err := ParseVote(fe.A)
@@ -594,14 +598,13 @@ func (j *Judgement) CheckStart(wire []byte) error {
 	}
 	r := h.Pos.Rotations
 	if s.Owner {
-		key, ok := j.o.key(r)
+		key, versions, ok := j.o.at(r)
 		if !ok {
 			return NotHeld
 		}
 		if j.o.voided(r, h.Pos) {
 			return TermStart
 		}
-		versions := j.o.versions[r]
 		_, err := checkOwnerStart(e, ownerCtx{cid: j.c.cid, ownerKey: key[:], baseTerm: int64(base.pos.Term),
 			pinnedOK: func(x [32]byte) bool { return slices.Contains(versions, x) }})
 		return err

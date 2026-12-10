@@ -171,6 +171,32 @@ fn corpus() -> Vec<(&'static str, Ext, Vec<u8>)> {
                 .to_vec(),
         ),
         (
+            "store_on_chain",
+            ktk_store_on_chain,
+            Writer::default()
+                .bytes(&c.cid)
+                .bytes(&held)
+                .u64(1_795_003_600)
+                .list(
+                    [&c.rekey.pos().bytes()[..], &c.rekey.id()[..]]
+                        .concat()
+                        .chunks(46),
+                )
+                .done()
+                .to_vec(),
+        ),
+        (
+            "door_again",
+            ktk_door_again,
+            Writer::default()
+                .bytes(&c.cid)
+                .bytes(&held)
+                .u64(1_795_003_600)
+                .bytes(&[&c.rekey.pos().bytes()[..], &c.rekey.id()[..]].concat())
+                .done()
+                .to_vec(),
+        ),
+        (
             "entry_open",
             ktk_entry_open,
             Writer::default()
@@ -407,6 +433,19 @@ fn corpus() -> Vec<(&'static str, Ext, Vec<u8>)> {
     .chain(crate::tests_catchup::corpus())
     .chain(crate::tests_parts::corpus())
     .chain(crate::tests_partopen::corpus())
+    .chain(crate::tests_card::corpus())
+    .chain(crate::tests_modroute::corpus())
+    .chain(crate::tests_entries::corpus())
+    .chain(crate::tests_repair2::corpus())
+    .chain(crate::tests_certissue::corpus())
+    .chain(crate::tests_create::corpus())
+    .chain(crate::tests_crates::corpus())
+    .chain(crate::tests_readauth2::corpus())
+    .chain(crate::tests_newest::corpus())
+    .chain(crate::tests_adminlog::corpus())
+    .chain(crate::tests_latelist::corpus())
+    .chain(crate::tests_replytag::corpus())
+    .chain(crate::tests_outside::corpus())
     .collect()
 }
 
@@ -414,7 +453,16 @@ fn sound(rc: Result<Vec<u8>, i32>) -> bool {
     match rc {
         Ok(_) => true,
         Err(c) => {
-            (1..=35).contains(&c) || [KTK_ERR_FRAMING, KTK_ERR_OUTPUT_CAP, KTK_ERR_UNSAVED].contains(&c)
+            (1..=35).contains(&c)
+                || [
+                    KTK_ERR_FRAMING,
+                    KTK_ERR_OUTPUT_CAP,
+                    KTK_ERR_UNSAVED,
+                    KTK_ERR_JOINS_ONLY,
+                    KTK_ERR_SIGNED,
+                    KTK_ERR_LIVE_ROOT,
+                ]
+                .contains(&c)
         }
     }
 }

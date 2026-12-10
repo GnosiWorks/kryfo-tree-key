@@ -233,12 +233,10 @@ pub(crate) fn lost_report_sign(inp: &[u8]) -> Result<Out, Code> {
 fn start_header(s: &Store, st: &State, cid: [u8; 32], term: u32, time: u64) -> Result<StartHeader, Code> {
     let g = ktk::owner::Genesis::parse(&held(s, &st.genesis)?.body)?;
     let base = held(s, &st.head.id)?;
-    let period = base.header.prefix.period;
-    let time = if g.history_on {
-        time
-    } else {
-        time.max(u64::from(g.period) * u64::from(period))
-    };
+    // the clock moved up to the base's period, stamped with its own period (4.1): never the base's period on
+    // a later time
+    let time = g.start_time(time, base.header.prefix.period);
+    let period = g.period_of(time);
     Ok(StartHeader {
         cid,
         rotations: st.head.pos.rotations,

@@ -5,14 +5,17 @@
 
 extern crate alloc;
 
+pub mod adminlog;
 pub mod bans;
 pub mod caps;
 pub mod capsule;
+pub mod card;
 pub mod certificate;
 pub mod checkpoint;
 pub mod codec;
 pub mod descriptor;
 pub mod digest;
+pub mod dispute;
 pub mod door;
 pub mod entry;
 pub mod epoch;
@@ -22,8 +25,12 @@ pub mod fork;
 pub mod heartbeat;
 pub mod keeper;
 pub mod label;
+pub mod latelist;
 pub mod missed;
+pub mod modroute;
+pub mod newest;
 pub mod notice;
+pub mod outside;
 pub mod owner;
 pub mod part;
 pub mod post;

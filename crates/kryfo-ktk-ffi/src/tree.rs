@@ -31,6 +31,36 @@ pub(crate) fn mode(x: u32) -> Result<Mode, Code> {
 const MEMBER_BLOB: u32 = 1;
 /// version 1 and the root kept at the open digest window's start (9.4, history off only)
 const MEMBER_BLOB_START: u32 = 2;
+/// version 1, then the read-auth seeds (8.5): the current one and the one before, or an empty field
+const MEMBER_BLOB_RA: u32 = 3;
+/// version 2, then the read-auth seeds as version 3
+const MEMBER_BLOB_START_RA: u32 = 4;
+
+/// the read-auth seeds a member holds: of the rekey its epoch came from, and of the one before when it saw
+/// that one too. the descriptor lists both keys (11.2); a relay takes either. derived once, at the rekey's
+/// own period: the root ticks after, so they live in the blob
+#[derive(Clone)]
+pub(crate) struct Seeds {
+    pub(crate) current: Zeroizing<[u8; 32]>,
+    pub(crate) previous: Option<Zeroizing<[u8; 32]>>,
+}
+
+impl Seeds {
+    /// the seed of a rekey just applied: the root at its period, its salt; the held current moves back one
+    /// when the rekey replaces the member's own epoch, else nothing is known of the one before
+    pub(crate) fn next(
+        cid: &[u8; 32],
+        root: &[u8; 32],
+        salt: &[u8; 16],
+        held: Option<Seeds>,
+        follows: bool,
+    ) -> Self {
+        Seeds {
+            current: ktk::epoch::read_auth_seed(root, salt, cid),
+            previous: held.filter(|_| follows).map(|s| s.current),
+        }
+    }
+}
 
 /// R(start ER) of the open digest window as a member last saw it start: set only from a digest header (a
 /// daily digest's end ER starts the next window), kept until the member applies that window's daily digest
@@ -55,6 +85,8 @@ pub(crate) struct Member {
     /// the open window's start root (blob version 2); none with history on, for a joiner, or before the
     /// member's first daily digest
     pub(crate) start: Option<Start>,
+    /// none in a version 1 or 2 blob, until its next rekey, join or a digest that moves its epoch
+    pub(crate) seeds: Option<Seeds>,
 }
 
 impl Member {
@@ -62,14 +94,21 @@ impl Member {
         let blob = |_| Code::from(Error::Blob);
         let mut r = Reader::new(b);
         let version = r.u32().map_err(blob)?;
-        if version != MEMBER_BLOB && (version != MEMBER_BLOB_START || h != History::Off) {
+        let (has_start, has_seeds) = match version {
+            MEMBER_BLOB => (false, false),
+            MEMBER_BLOB_START => (true, false),
+            MEMBER_BLOB_RA => (false, true),
+            MEMBER_BLOB_START_RA => (true, true),
+            _ => return Err(Error::Blob.into()),
+        };
+        if has_start && h != History::Off {
             return Err(Error::Blob.into());
         }
         let path = MemberPath::from_bytes(cid, h, r.bytes().map_err(blob)?)?;
         let epoch = r.array().map_err(blob)?;
         let at = pos_of(&r.array().map_err(blob)?)?;
         let kid = r.array().map_err(blob)?;
-        let start = if version == MEMBER_BLOB_START {
+        let start = if has_start {
             let epoch = r.array().map_err(blob)?;
             let period = r.u32().map_err(blob)?;
             let root = Zeroizing::new(r.array().map_err(blob)?);
@@ -80,6 +119,13 @@ impl Member {
         } else {
             None
         };
+        let seeds = if has_seeds {
+            let current = Zeroizing::new(r.array().map_err(blob)?);
+            let previous = r.opt_array().map_err(blob)?.map(Zeroizing::new);
+            Some(Seeds { current, previous })
+        } else {
+            None
+        };
         r.end().map_err(blob)?;
         Ok(Member {
             path,
@@ -87,16 +133,19 @@ impl Member {
             at,
             kid,
             start,
+            seeds,
         })
     }
 
-    /// version 1 bytes unless a start root is kept, so a flow without digests never sees version 2
+    /// version 1 bytes unless a start root or seeds are kept, so a flow without digests never sees a start
+    /// root and an old blob not yet moved on keeps its version
     pub(crate) fn encode(&self) -> Out {
         let mut w = Writer::default();
-        let version = if self.start.is_some() {
-            MEMBER_BLOB_START
-        } else {
-            MEMBER_BLOB
+        let version = match (self.start.is_some(), self.seeds.is_some()) {
+            (false, false) => MEMBER_BLOB,
+            (true, false) => MEMBER_BLOB_START,
+            (false, true) => MEMBER_BLOB_RA,
+            (true, true) => MEMBER_BLOB_START_RA,
         };
         w.u32(version)
             .bytes(&self.path.to_bytes())
@@ -105,6 +154,10 @@ impl Member {
             .bytes(&self.kid);
         if let Some(s) = &self.start {
             w.bytes(&s.er.epoch).u32(s.er.period).bytes(&*s.root);
+        }
+        if let Some(s) = &self.seeds {
+            w.bytes(&*s.current)
+                .opt(s.previous.as_ref().map(|p| p.as_slice()));
         }
         w.done()
     }
@@ -115,8 +168,8 @@ impl Member {
 /// holds the root cannot forge one
 pub(crate) struct Checked {
     hd: RekeyHeader,
-    rr: RekeyRef,
-    replaces: [u8; 32],
+    pub(crate) rr: RekeyRef,
+    pub(crate) replaces: [u8; 32],
     pub(crate) id: [u8; 32],
     term: u32,
     pub(crate) pos: Pos,
@@ -333,12 +386,15 @@ pub(crate) fn member_apply(inp: &[u8]) -> Result<Out, Code> {
         // a rebuild comes with the member's seal: ktk_member_rebuilt
         _ => return Err(VALUE),
     };
+    // the path is at the rekey's period here, before any tick
+    let seeds = Seeds::next(&cid, path.root(), &x.rr.salt, m.seeds, x.replaces == m.epoch);
     Ok(Member {
         path,
         epoch: x.id,
         at: x.pos,
         kid: x.kid,
         start: m.start,
+        seeds: Some(seeds),
     }
     .encode())
 }
@@ -390,6 +446,13 @@ pub(crate) fn member_rebuilt(inp: &[u8]) -> Result<Out, Code> {
     } else {
         MemberPath::from_rebuild(cid, h, &x.rr, leaf, &leaf_key, &ws)?
     };
+    let seeds = match held {
+        Some(m) => {
+            let follows = x.replaces == m.epoch;
+            Seeds::next(&cid, path.root(), &x.rr.salt, m.seeds, follows)
+        }
+        None => Seeds::next(&cid, path.root(), &x.rr.salt, None, false),
+    };
     let mut w = Writer::default();
     w.bytes(
         &Member {
@@ -399,6 +462,7 @@ pub(crate) fn member_rebuilt(inp: &[u8]) -> Result<Out, Code> {
             kid: x.kid,
             // a rebuild in the window: the digest comes without the list (9.1)
             start: None,
+            seeds: Some(seeds),
         }
         .encode(),
     )
@@ -419,21 +483,47 @@ pub(crate) fn member_advance(inp: &[u8]) -> Result<Out, Code> {
         at: m.at,
         kid: m.kid,
         start: m.start,
+        seeds: m.seeds,
     }
     .encode())
 }
 
+/// in: cid, history, member blob. out: the read-auth seed, sk and x-only public key (8.5) of the rekey the
+/// member's epoch came from, then of the one before (three empty fields when the member never saw it). a
+/// version 1 or 2 blob holds none: NotHeld until its next rekey, join or a digest that moves its epoch
+pub(crate) fn member_read_auth(inp: &[u8]) -> Result<Out, Code> {
+    let mut r = Reader::new(inp);
+    let cid = r.array()?;
+    let h = history(r.u32()?)?;
+    let m = Member::parse(&cid, h, r.bytes()?)?;
+    r.end()?;
+    let s = m.seeds.ok_or(Code::from(Error::NotHeld))?;
+    let mut w = Writer::default();
+    for seed in [Some(&s.current), s.previous.as_ref()] {
+        match seed {
+            Some(seed) => {
+                let (sk, pk) = ktk::epoch::read_auth_key(seed, &cid);
+                w.bytes(&**seed).bytes(&*sk).bytes(&pk);
+            }
+            None => {
+                w.bytes(&[]).bytes(&[]).bytes(&[]);
+            }
+        }
+    }
+    Ok(w.done())
+}
+
 /// what the keeper keeps of its newest rekey: what a join packet, a rebuild seal and the next history link
 /// need. no wraps
-struct Last {
+pub(crate) struct Last {
     kind: u8,
     depth: u8,
     period: u32,
     prev: [u8; 32],
     root: Zeroizing<[u8; 32]>,
     read_auth_seed: Zeroizing<[u8; 32]>,
-    history_secret: Zeroizing<[u8; 32]>,
-    epoch: [u8; 32],
+    pub(crate) history_secret: Zeroizing<[u8; 32]>,
+    pub(crate) epoch: [u8; 32],
     /// the term the rekey entry was signed in: a rebuild's certificates are issued in it (10.6)
     term: u32,
 }
@@ -481,7 +571,7 @@ impl Last {
     }
 
     /// a rekey for JoinPacket::build: the fields it reads, the rest empty
-    fn rekey(&self) -> Rekey {
+    pub(crate) fn rekey(&self) -> Rekey {
         Rekey {
             kind: self.kind,
             depth: self.depth,
@@ -506,7 +596,7 @@ impl Last {
 
 pub(crate) struct Keeper {
     pub(crate) tree: KeeperTree,
-    last: Option<Last>,
+    pub(crate) last: Option<Last>,
     /// the digest window since the last daily digest, from ktk_keeper_window_open on (blob version 2)
     pub(crate) window: Option<Window>,
 }
@@ -560,6 +650,17 @@ impl Keeper {
         w.done()
     }
 
+    /// the newest rekey's kind, period, epoch id and root at that period (NotHeld before the first keying)
+    pub(crate) fn newest_rekey(&self) -> Result<NewestRekey, Code> {
+        let l = self.last.as_ref().ok_or(Code::from(Error::NotHeld))?;
+        Ok(NewestRekey {
+            kind: l.kind,
+            period: l.period,
+            epoch: l.epoch,
+            root: l.root.clone(),
+        })
+    }
+
     /// the newest rekey's entry id and read-auth seed (NotHeld before the first keying)
     pub(crate) fn newest(&self) -> Result<([u8; 32], Zeroizing<[u8; 32]>), Code> {
         let l = self.last.as_ref().ok_or(Code::from(Error::NotHeld))?;
@@ -567,32 +668,47 @@ impl Keeper {
     }
 }
 
+/// what ktk_keeper_mention_seed reads of the keeper's newest rekey
+pub(crate) struct NewestRekey {
+    pub(crate) kind: u8,
+    pub(crate) period: u32,
+    pub(crate) epoch: [u8; 32],
+    pub(crate) root: Zeroizing<[u8; 32]>,
+}
+
 /// the rekey entry's fields besides what the rekey fixes
-struct EntryFields {
-    term: Keypair,
-    pos: Pos,
-    prev: [u8; 32],
-    time: u64,
-    epoch: [u8; 32],
-    period: u32,
-    display_epoch: u32,
-    read_auth: [u8; 32],
+pub(crate) struct EntryFields {
+    pub(crate) term: Keypair,
+    pub(crate) pos: Pos,
+    pub(crate) prev: [u8; 32],
+    pub(crate) time: u64,
+    pub(crate) epoch: [u8; 32],
+    pub(crate) period: u32,
+    pub(crate) display_epoch: u32,
     /// the floor the app stored for the term key: the entry is signed only at it
-    floor: u32,
+    pub(crate) floor: u32,
 }
 
 impl EntryFields {
     fn read(r: &mut Reader) -> Result<Self, Code> {
         let seed: Zeroizing<[u8; 32]> = Zeroizing::new(r.array()?);
+        let term = Keypair::from_seed(&seed);
+        let pos = pos_of(&r.array()?)?;
+        let prev = r.array()?;
+        let time = r.u64()?;
+        let epoch = r.array()?;
+        let period = r.u32()?;
+        let display_epoch = r.u32()?;
+        // the read-auth public key in: kept in the framing (ABI 4), ignored; publish derives it (8.5)
+        let _: [u8; 32] = r.array()?;
         let f = EntryFields {
-            term: Keypair::from_seed(&seed),
-            pos: pos_of(&r.array()?)?,
-            prev: r.array()?,
-            time: r.u64()?,
-            epoch: r.array()?,
-            period: r.u32()?,
-            display_epoch: r.u32()?,
-            read_auth: r.array()?,
+            term,
+            pos,
+            prev,
+            time,
+            epoch,
+            period,
+            display_epoch,
             floor: r.u32()?,
         };
         crate::keeper::at_floor(f.floor, f.period)?;
@@ -601,10 +717,10 @@ impl EntryFields {
 }
 
 /// the content key and history secret of the epoch a history-on rekey rests on
-type BackKeys = Option<(Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>)>;
+pub(crate) type BackKeys = Option<(Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>)>;
 
 /// the caller salt and the history link's back keys of the epoch the rekey rests on
-fn input<'a>(f: &EntryFields, salt: &Zeroizing<[u8; 16]>, back: &'a BackKeys) -> RekeyInput<'a> {
+pub(crate) fn input<'a>(f: &EntryFields, salt: &Zeroizing<[u8; 16]>, back: &'a BackKeys) -> RekeyInput<'a> {
     RekeyInput {
         salt: **salt,
         prev: f.prev,
@@ -615,8 +731,16 @@ fn input<'a>(f: &EntryFields, salt: &Zeroizing<[u8; 16]>, back: &'a BackKeys) ->
 
 /// signs the rekey entry, keeps the newest rekey (and notes it in the window held, with the leaves it
 /// joined) and lays out what the keeper publishes
-fn publish(cid: &[u8; 32], mut k: Keeper, x: Rekey, f: &EntryFields, joined: &[u32]) -> Result<Out, Code> {
-    let body = x.header(f.display_epoch, f.read_auth).encode();
+pub(crate) fn publish(
+    cid: &[u8; 32],
+    mut k: Keeper,
+    x: Rekey,
+    f: &EntryFields,
+    joined: &[u32],
+) -> Result<Out, Code> {
+    // the read-auth public key from the fresh root's seed: no caller can know it before the draw (8.1, 8.5)
+    let (_, read_auth) = ktk::epoch::read_auth_key(&x.read_auth_seed, cid);
+    let body = x.header(f.display_epoch, read_auth).encode();
     RekeyHeader::parse(&body)?;
     let prefix = Prefix {
         etype: types::REKEY,

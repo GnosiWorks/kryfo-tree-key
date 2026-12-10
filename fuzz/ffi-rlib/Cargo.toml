@@ -14,7 +14,7 @@ doc = false
 test = false
 
 [dependencies]
-ktk = { package = "kryfo-ktk", path = "../../crates/kryfo-ktk" }
+ktk = { package = "kryfo-ktk", path = "../../crates/kryfo-ktk", features = ["owner-pq"] }
 zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 [target.'cfg(unix)'.dependencies]

@@ -343,3 +343,125 @@ fn repair_has_every_scenario() {
     let names: Vec<&String> = v.as_object().unwrap().keys().collect();
     assert_eq!(names, ["about", "history off depth 3", "history on depth 4"]);
 }
+
+/// V75 (vectors/f5f8, Amendment 41): the repair stamped at the voided rekey's period, a branch more than D
+/// ahead left out, then the repair as the model makes it; at the old stamp (the start's period) it is refused
+#[test]
+fn v75_repair_period() {
+    use kryfo_ktk::Error;
+    use kryfo_ktk::keeper::{self, Tick};
+    let v = &load("f5f8/f5f8.json")["V75_repair_period"]["value"];
+    let s = &v["stamp"];
+    let n = |x: &Value| x.as_u64().unwrap();
+    let branches: Vec<Vec<(u64, u32)>> = s["branches (entry time, period)"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| {
+            b.as_array()
+                .unwrap()
+                .iter()
+                .map(|e| (n(&e[0]), n(&e[1]) as u32))
+                .collect()
+        })
+        .collect();
+    let (now, p, start) = (n(&s["now"]), n(&s["P"]) as u16, n(&s["start period"]) as u32);
+    let st = keeper::repair_stamp(now, p, start, &branches);
+    assert_eq!(u64::from(st.period), n(&s["period"]));
+    assert_eq!(st.time, n(&s["time"]));
+    assert_eq!(
+        st.kept,
+        leaves(&s["kept"]).iter().map(|&x| x as usize).collect::<Vec<_>>()
+    );
+    assert_eq!(u64::from(st.period), n(&v["repair"]["period"]));
+    let tick = Tick {
+        now,
+        p,
+        in_force: true,
+        start_period: start,
+        ..Tick::default()
+    };
+    let old = keeper::plan(0, false, &tick).period;
+    assert_eq!(u64::from(old), n(&s["old stamp period (5.6, the start's)"]));
+    run(v);
+
+    // the old stamp, on the same base and branch
+    let mut line = Line {
+        cid: a32(&v["cid"]),
+        mode: Mode::Public,
+        hist: History::Off,
+        depth: v["depth"].as_u64().unwrap() as u8,
+        keeper: None,
+        back: None,
+        epochs: Vec::new(),
+    };
+    for x in v["pre"].as_array().unwrap() {
+        line.step(x);
+    }
+    let base = line.keeper.clone().unwrap();
+    let mut b = Line {
+        keeper: Some(base.clone()),
+        epochs: Vec::new(),
+        ..line
+    };
+    for x in v["branches"]["A"].as_array().unwrap() {
+        b.step(x);
+    }
+    let state = b.keeper.unwrap();
+    assert_eq!(
+        base.repair_nodes(&[&state], &leaves(&v["repair"]["removed"]), &[], old)
+            .err(),
+        Some(Error::Period)
+    );
+}
+
+/// V76 (vectors/f5f8, Amendments 32, 39 and 42): the pending list derived from the chain at the base holds the
+/// line banned and lifted in its window; the repair naming its leaf as the model makes it
+#[test]
+fn v76_lifted_ban_pending() {
+    use kryfo_ktk::bans::{self, Bans};
+    use kryfo_ktk::request::Request;
+    use kryfo_ktk::sets::{SetKind, set_root};
+    let v = &load("f5f8/f5f8.json")["V76_lifted_ban_pending"]["value"];
+    let c = &v["chain at the base"];
+    let reqs: Vec<Request> = c["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| Request::parse(&hx(r)).unwrap())
+        .collect();
+    let at_base = Bans::new(&[]).unwrap();
+    assert_eq!(at_base.root().to_vec(), hx(&c["ban set root at the base"]));
+    let named = bans::named_at_base(&reqs);
+    let want: Vec<[u8; 32]> = c["named lines (derived from the chain)"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(a32)
+        .collect();
+    assert_eq!(named.lines, want);
+    let leaf_of = c["line heads (leaf)"].as_object().unwrap();
+    let pending: Vec<u32> = named
+        .lines
+        .iter()
+        .map(|h| leaf_of[&hex::encode(h)].as_u64().unwrap() as u32)
+        .collect();
+    assert_eq!(pending, leaves(&c["pending leaves"]));
+    assert_eq!(pending, leaves(&v["repair"]["removed"]));
+    let from_set: Vec<u32> = want
+        .iter()
+        .filter(|h| at_base.is_banned(h))
+        .map(|h| leaf_of[&hex::encode(h)].as_u64().unwrap() as u32)
+        .collect();
+    assert_eq!(
+        from_set,
+        leaves(&c["pending from the ban set alone (the old reading)"])
+    );
+    let out = bans::restate_bans(&at_base, &named.lines, &[], &[], |h| Some(*h));
+    let items: Vec<&[u8]> = out.removed.iter().map(|x| x.as_slice()).collect();
+    assert_eq!(
+        set_root(SetKind::Removed, &items).to_vec(),
+        hx(&c["removed set root after"])
+    );
+    run(v);
+}

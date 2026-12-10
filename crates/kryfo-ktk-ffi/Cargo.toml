@@ -14,7 +14,7 @@ doc = false
 crate-type = ["cdylib"]
 
 [dependencies]
-ktk = { package = "kryfo-ktk", path = "../kryfo-ktk" }
+ktk = { package = "kryfo-ktk", path = "../kryfo-ktk", features = ["owner-pq"] }
 zeroize.workspace = true
 
 # the os random source without the getrandom crate, which deny.toml bans

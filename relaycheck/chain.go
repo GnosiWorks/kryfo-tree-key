@@ -16,6 +16,8 @@ type Chain struct {
 	marks [][]byte
 	// two votes by one voter: kept and served, they change no chain state
 	votes [][]byte
+	// transfers a checked descriptor carried: steps of the line without their pin (11.2)
+	seeded map[[32]byte]bool
 }
 
 func NewChain(cid [32]byte) *Chain {
@@ -164,6 +166,7 @@ func (c *Chain) AddEvidence(b []byte) error {
 		return Cid
 	}
 	if ev.Kind == EvidenceSteps {
+		ev.A, ev.B = bytes.Clone(ev.A), bytes.Clone(ev.B)
 		a, b, err := ev.ownerSteps()
 		if err != nil {
 			return err
@@ -259,6 +262,23 @@ func (o *owners) key(r uint16) ([32]byte, bool) {
 		return o.keys[r], true
 	}
 	return [32]byte{}, false
+}
+
+// at is the key and the versions of step r, false where the line does not reach r
+func (o *owners) at(r uint16) ([32]byte, [][32]byte, bool) {
+	if int(r) >= len(o.keys) || int(r) >= len(o.versions) {
+		return [32]byte{}, nil, false
+	}
+	return o.keys[r], o.versions[r], true
+}
+
+// below is what kind 3 at count n is checked on: the commitment, the versions and the key of step n-1
+func (o *owners) below(n uint16) ([32]byte, [][32]byte, [32]byte, bool) {
+	k := int(n) - 1
+	if k < 0 || k >= len(o.commits) || k >= len(o.versions) || k >= len(o.keys) {
+		return [32]byte{}, nil, [32]byte{}, false
+	}
+	return o.commits[k], o.versions[k], o.keys[k], true
 }
 
 // owner-signed objects at rotations r and at or after the void position of rotation r+1 are void
@@ -433,7 +453,7 @@ func (ev *eval) start(id [32]byte, copies []*Entry) {
 	cp := -1
 	var s *StartBody
 	if s0.Owner {
-		ownerKey, okKey := ev.o.key(r)
+		ownerKey, versions, okKey := ev.o.at(r)
 		if !okKey || ev.o.voided(r, h.Pos) {
 			return
 		}
@@ -443,7 +463,6 @@ func (ev *eval) start(id [32]byte, copies []*Entry) {
 				return
 			}
 		}
-		versions := ev.o.versions[r]
 		c := ownerCtx{cid: ev.c.cid, ownerKey: ownerKey[:], baseTerm: int64(base.pos.Term),
 			pinnedOK: func(x [32]byte) bool { return slices.Contains(versions, x) }}
 		for i, e := range copies {
@@ -576,7 +595,7 @@ func (c *Chain) sortedIDs() [][32]byte {
 // commitment in force. versions of one rotation are one step, one transfer alone is one step, a transfer
 // and any other step are an owner dispute and the line ends below them. a transfer is a step by itself and
 // the step below it, never by what else is held, so adding objects can only keep or add a dispute. a transfer
-// without its pin (from kind 3) counts in a dispute only
+// without its pin (from kind 3) counts in a dispute only, unless a checked descriptor carried it
 func (c *Chain) ownerChain(gid [32]byte, g *Genesis, ahead func(*Entry) bool) (*owners, [][]step) {
 	var levels [][]step
 	o := &owners{keys: [][32]byte{g.OwnerKey}, versions: [][][32]byte{{gid}}, bases: []*headRef{nil},
@@ -608,6 +627,12 @@ func (c *Chain) ownerChain(gid [32]byte, g *Genesis, ahead func(*Entry) bool) (*
 					xfers = append(xfers, step{id: id, t: x, w: e.Wire})
 					found = true
 					break
+				} else if e.Trailer.Pin == nil && c.seeded[id] {
+					if x, err := checkTransfer(e, c.cid, commitment, e.Header.Prev, below); err == nil {
+						xfers = append(xfers, step{id: id, t: x, w: e.Wire})
+						found = true
+						break
+					}
 				} else if bare == nil && e.Trailer.Pin == nil {
 					if x, err := checkTransfer(e, c.cid, commitment, e.Header.Prev, below); err == nil {
 						bare = &step{id: id, t: x, w: e.Wire}

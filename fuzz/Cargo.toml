@@ -65,6 +65,41 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ffi_card"
+path = "fuzz_targets/ffi_card.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_entries"
+path = "fuzz_targets/ffi_entries.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_repair"
+path = "fuzz_targets/ffi_repair.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_create"
+path = "fuzz_targets/ffi_create.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_modroute"
+path = "fuzz_targets/ffi_modroute.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "ffi_catchup"
 path = "fuzz_targets/ffi_catchup.rs"
 test = false
@@ -128,6 +163,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "ffi_newest"
+path = "fuzz_targets/ffi_newest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "ffi_post"
 path = "fuzz_targets/ffi_post.rs"
 test = false
@@ -179,6 +221,27 @@ bench = false
 [[bin]]
 name = "wrap"
 path = "fuzz_targets/wrap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_adminlog"
+path = "fuzz_targets/ffi_adminlog.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_latelist"
+path = "fuzz_targets/ffi_latelist.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_outside"
+path = "fuzz_targets/ffi_outside.rs"
 test = false
 doc = false
 bench = false

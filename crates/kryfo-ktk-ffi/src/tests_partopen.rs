@@ -254,6 +254,7 @@ fn repair(history: History, depth: u8, leaves: &[u32], removed: &[u32], watch: &
                 at: Pos::new(0, 1, 1),
                 kid: tk.kid(),
                 start: None,
+                seeds: None,
             }
             .encode()
             .to_vec();

@@ -281,10 +281,14 @@ fn bans_rekey_and_a_crash_between() {
 #[test]
 fn due_matches_the_core() {
     let base = 20_789 * DAY + 6 * 3_600 + 10;
-    for (floor, start, hb, run) in [
-        (0u32, 0u32, None, None),
-        (base as u32 / 900 + 2, 0, Some(base - 60), Some(base - 10)),
-        (0, base as u32 / 900 + 3, None, Some(base - 4_000)),
+    let ahead = base as u32 / 900 + 2;
+    for (floor, start, hb, run, rep) in [
+        (0u32, 0u32, None, None, None),
+        (ahead, 0, Some(base - 60), Some(base - 10), None),
+        (0, base as u32 / 900 + 3, None, Some(base - 4_000), None),
+        // 5.6: a repair stamped ahead raised the floor; with its period given the loop signs at once
+        (ahead, 0, Some(base - 60), Some(base - 10), Some(ahead)),
+        (0, 0, None, None, Some(0)),
     ] {
         let t = Tick {
             now: base,
@@ -296,6 +300,7 @@ fn due_matches_the_core() {
             heartbeat: hb,
             running: run,
             members: 10,
+            repair_period: rep.unwrap_or(0),
             ..Tick::default()
         };
         let opt = |x: Option<u64>| x.map(u64::to_le_bytes).map(|b| b.to_vec()).unwrap_or_default();
@@ -315,8 +320,12 @@ fn due_matches_the_core() {
             .u32(10)
             .bytes(&[])
             .bytes(&[]);
+        if let Some(r) = rep {
+            w.u32(r);
+        }
         let f = fields(&ffi(ktk_keeper_due, &w.done()).unwrap());
         let d = keeper::plan(floor, false, &t);
+        assert_eq!(d.wait, floor > 0 && rep.is_none());
         let b = |x: bool| u32::from(x).to_le_bytes().to_vec();
         assert_eq!(
             f,
@@ -355,6 +364,173 @@ fn same_term_rescue_is_one_switch() {
     assert!(!rescues((0, 2), &k1, (0, 2), &k1));
     assert!(!rescues((0, 1), &k2, (0, 2), &k1));
     assert_eq!(rescues((0, 2), &k2, (0, 2), &k1), SAME_TERM_OTHER_KEY);
+}
+
+fn door_check_in(record: &[u8], request: &[u8]) -> Vec<u8> {
+    Writer::default()
+        .bytes(&CID)
+        .bytes(record)
+        .bytes(request)
+        .done()
+        .to_vec()
+}
+
+/// Amendment 44: the door refuses a join whose key is a line head in the ban set, kind 1 (a ban) or kind 2 (a
+/// line a dispute froze); a stranger and an empty record pass
+#[test]
+fn the_door_checks_the_ban_set() {
+    let j = join_request(&CID);
+    let q = ktk::door::Request::parse(&j.request).unwrap();
+    let ktk::door::Request::Join(jq) = &q else {
+        panic!()
+    };
+    let mc = jq.mc;
+    let key = admin().public();
+    let check = |rec: &[u8], req: &[u8]| ffi(ktk_keeper_door_check, &door_check_in(rec, req));
+    assert!(check(&[], &j.request).is_ok());
+    let other = apply(&[], &ban([9; 32]), &key).unwrap().0;
+    assert!(check(&other, &j.request).is_ok());
+    let banned = apply(&[], &ban(mc), &key).unwrap().0;
+    assert_eq!(check(&banned, &j.request), Err(KTK_ERR_VALUE));
+    let frozen = ktk::bans::Bans::new(&[(mc, ktk::bans::KIND_FROZEN)])
+        .unwrap()
+        .to_bytes(&CID);
+    assert_eq!(check(&frozen, &j.request), Err(KTK_ERR_VALUE));
+    // another community's request, or one with padding left on, is refused before the check
+    let w = Writer::default()
+        .bytes(&[0x32; 32])
+        .bytes(&[])
+        .bytes(&j.request)
+        .done();
+    assert_eq!(ffi(ktk_keeper_door_check, &w), Err(ktk::Error::Cid.code() as i32));
+    let mut padded = j.request.clone();
+    padded.push(0);
+    assert_eq!(check(&[], &padded), Err(ktk::Error::Trailing.code() as i32));
+}
+
+fn kp(name: &str) -> Keypair {
+    Keypair::from_seed(&ktk::label::h(&[b"ffi dispute", name.as_bytes()]))
+}
+
+fn rollover(old: &Keypair, rk: &Keypair, new: &Keypair, n: u8) -> Vec<u8> {
+    ktk::door::Rollover {
+        cid: CID,
+        old_mc: [0; 32],
+        rk: [0; 32],
+        new_mc: [0; 32],
+        new_rollover_commitment: [7; 32],
+        new_mention_commitment: [8; 32],
+        xwing_public: ktk::xwing::public_key(&[n; 32]).unwrap(),
+        reply_secret: zeroize::Zeroizing::new([10; 32]),
+        last_head: head(),
+        time: 1_790_000_100,
+        nonce: [n; 16],
+        sigs: [[0; 64]; 3],
+    }
+    .sign(old, rk, new)
+    .encode()
+    .to_vec()
+}
+
+/// a kind 1 dispute (10.7) over the line of kp("mc"), its certificate signed by TERM_SEED's key
+fn dispute() -> (Vec<u8>, [u8; 32]) {
+    let (mc, rk) = (kp("mc"), kp("rk"));
+    let cert = ktk::certificate::Certificate {
+        cid: CID,
+        mc: mc.public(),
+        mention_commitment: [3; 32],
+        rollover_commitment: ktk::door::rollover_commitment(&rk.public()),
+        role: 1,
+        term: 1,
+        issued: 1_790_000_000,
+        issuer: [0; 8],
+        name: [0; 64],
+        avatar_seed: [4; 16],
+        sig: [0; 64],
+    }
+    .sign(&Keypair::from_seed(&TERM_SEED));
+    let d = ktk::dispute::Dispute {
+        kind: 1,
+        line: mc.public(),
+        claimed: mc.public(),
+        certificate: cert,
+        continuity: [0; 32],
+        removed: vec![mc.public()],
+        claims: [rollover(&mc, &rk, &kp("a"), 1), rollover(&mc, &rk, &kp("b"), 2)],
+    };
+    (d.encode(), mc.public())
+}
+
+fn dispute_in(w: &mut Writer, plain: &[u8], term: &[u8; 32]) {
+    w.bytes(plain).bytes(term).bytes(&[]);
+}
+
+fn keeper_dispute_in(record: &[u8], plain: &[u8], term: &[u8; 32]) -> Vec<u8> {
+    let mut w = Writer::default();
+    state(&mut w, 0, record);
+    dispute_in(&mut w, plain, term);
+    w.done().to_vec()
+}
+
+fn dispute_check_in(plain: &[u8], term: &[u8; 32]) -> Vec<u8> {
+    let mut w = Writer::default();
+    w.bytes(&CID);
+    dispute_in(&mut w, plain, term);
+    w.done().to_vec()
+}
+
+fn signer_check_in(record: &[u8], line: &[u8; 32]) -> Vec<u8> {
+    Writer::default()
+        .bytes(&CID)
+        .bytes(record)
+        .bytes(line)
+        .done()
+        .to_vec()
+}
+
+/// 10.7 through the abi: a valid dispute turns a banned line kind 2 in the keeper's record and names it, a
+/// member reads the same dispute's line and keys, one under another term key changes nothing, and the frozen
+/// line's keys are refused as signers
+#[test]
+fn a_dispute_freezes_the_line_in_the_record() {
+    let (plain, line) = dispute();
+    let term = Keypair::from_seed(&TERM_SEED).public();
+    let key = admin().public();
+    let banned = apply(&[], &ban(line), &key).unwrap().0;
+    let (rec, named) = two(ffi(ktk_keeper_dispute, &keeper_dispute_in(&banned, &plain, &term)).unwrap());
+    let b = ktk::bans::Bans::from_bytes(&CID, &rec).unwrap();
+    assert!(b.is_frozen(&line));
+    assert_eq!(b.items().len(), 1);
+    assert_eq!(named, line.to_vec());
+    // a lift of it is refused now
+    let lift = request(Action::LiftBan { heads: vec![line] });
+    assert_eq!(apply(&rec, &lift, &key).err(), Some(KTK_ERR_VALUE));
+    // another term key: the certificate does not verify, nothing changes
+    let other = Keypair::from_seed(&[0x42; 32]).public();
+    assert_eq!(
+        ffi(ktk_keeper_dispute, &keeper_dispute_in(&banned, &plain, &other)).err(),
+        Some(ktk::Error::Signer.code() as i32)
+    );
+    // the member's read
+    let f = fields(&ffi(ktk_dispute_check, &dispute_check_in(&plain, &term)).unwrap());
+    assert_eq!(
+        f,
+        vec![
+            1u32.to_le_bytes().to_vec(),
+            line.to_vec(),
+            line.to_vec(),
+            line.to_vec()
+        ]
+    );
+    assert_eq!(
+        ffi(ktk_dispute_check, &dispute_check_in(&plain, &other)).err(),
+        Some(ktk::Error::Signer.code() as i32)
+    );
+    // signers: the frozen line refused, a banned one and an empty record pass
+    let check = |r: &[u8], l: &[u8; 32]| ffi(ktk_keeper_signer_check, &signer_check_in(r, l));
+    assert_eq!(check(&rec, &line), Err(KTK_ERR_VALUE));
+    assert!(check(&banned, &line).is_ok());
+    assert!(check(&[], &line).is_ok());
 }
 
 /// one valid input of each keeper loop call, for the fuzz
@@ -404,5 +580,178 @@ pub(crate) fn corpus() -> Vec<(&'static str, Ext, Vec<u8>)> {
         ("keeper_apply", ktk_keeper_apply, ap.done().to_vec()),
         ("keeper_rekeyed", ktk_keeper_rekeyed, rk.done().to_vec()),
         ("keeper_removal", ktk_keeper_removal, rm.done().to_vec()),
+        (
+            "keeper_door_check",
+            ktk_keeper_door_check,
+            door_check_in(&rec, &join_request(&CID).request),
+        ),
+        (
+            "keeper_dispute",
+            ktk_keeper_dispute,
+            keeper_dispute_in(&rec, &dispute().0, &Keypair::from_seed(&TERM_SEED).public()),
+        ),
+        (
+            "dispute_check",
+            ktk_dispute_check,
+            dispute_check_in(&dispute().0, &Keypair::from_seed(&TERM_SEED).public()),
+        ),
+        (
+            "keeper_signer_check",
+            ktk_keeper_signer_check,
+            signer_check_in(&rec, &a),
+        ),
+        (
+            "door_rollover_check",
+            ktk_door_rollover_check,
+            rollover_check_in(
+                &[],
+                &rollover(&kp("old"), &kp("rk"), &kp("new"), 1),
+                &kp("old").public(),
+                &kp("old").public(),
+                0,
+            ),
+        ),
     ]
+}
+
+fn rollover_check_in(record: &[u8], request: &[u8], line: &[u8; 32], live: &[u8; 32], out: u32) -> Vec<u8> {
+    Writer::default()
+        .bytes(&CID)
+        .bytes(record)
+        .bytes(request)
+        .bytes(line)
+        .bytes(live)
+        .u32(out)
+        .done()
+        .to_vec()
+}
+
+/// 10.3: old Mc must be the line's live key, the line not banned by its head, the live key not in the
+/// removed set; a voided rollover's restate (code 3) is no removal (Amendment 43). unknown codes fail closed
+#[test]
+fn the_door_checks_a_rollover_s_old_key_is_live() {
+    let (head_key, old, rk, new) = (kp("line head"), kp("old"), kp("rk"), kp("new"));
+    let q = rollover(&old, &rk, &new, 1);
+    let (line, live) = (head_key.public(), old.public());
+    let check = |rec: &[u8], req: &[u8], live: &[u8; 32], out: u32| {
+        ffi(
+            ktk_door_rollover_check,
+            &rollover_check_in(rec, req, &line, live, out),
+        )
+    };
+    assert!(check(&[], &q, &live, 0).is_ok());
+    assert!(
+        check(&[], &q, &live, 3).is_ok(),
+        "a voided rollover's old leaf is live"
+    );
+    for out in [1, 2] {
+        assert_eq!(check(&[], &q, &live, out), Err(KTK_ERR_VALUE), "code {out}");
+    }
+    for out in [4, 0xFFFF_FFFF] {
+        assert_eq!(
+            check(&[], &q, &live, out),
+            Err(KTK_ERR_VALUE),
+            "unknown code {out}"
+        );
+    }
+    // the line moved on (a later rollover on the chain): old Mc is no longer live
+    assert_eq!(check(&[], &q, &new.public(), 0), Err(KTK_ERR_VALUE));
+    // a line that rolled before: its ban names the line head, not old Mc
+    let key = admin().public();
+    let banned = apply(&[], &ban(line), &key).unwrap().0;
+    assert_eq!(check(&banned, &q, &live, 0), Err(KTK_ERR_VALUE));
+    assert_eq!(check(&banned, &q, &live, 3), Err(KTK_ERR_VALUE));
+    let frozen = ktk::bans::Bans::new(&[(live, ktk::bans::KIND_FROZEN)])
+        .unwrap()
+        .to_bytes(&CID);
+    assert_eq!(check(&frozen, &q, &live, 0), Err(KTK_ERR_VALUE));
+    // a join is no rollover; another community's request is refused before the check
+    assert_eq!(
+        check(&[], &join_request(&CID).request, &live, 0),
+        Err(KTK_ERR_VALUE)
+    );
+    let mut w = rollover_check_in(&[], &q, &line, &live, 0);
+    w[4..36].copy_from_slice(&[0x32; 32]);
+    assert_eq!(
+        ffi(ktk_door_rollover_check, &w),
+        Err(ktk::Error::Cid.code() as i32)
+    );
+}
+
+/// the join check takes joins only: a rollover gives 93 there with any record, so a banned line that rolled
+/// before is refused through both calls, and the rollover check still takes it once the line is not banned
+#[test]
+fn the_join_check_refuses_every_rollover() {
+    let (head_key, old, rk, new) = (kp("rolled line"), kp("rolled old"), kp("rk"), kp("new"));
+    let q = rollover(&old, &rk, &new, 2);
+    let (line, live) = (head_key.public(), old.public());
+    assert_ne!(line, live);
+    let key = admin().public();
+    let banned = apply(&[], &ban(line), &key).unwrap().0;
+    let roll = |rec: &[u8]| {
+        ffi(
+            ktk_door_rollover_check,
+            &rollover_check_in(rec, &q, &line, &live, 0),
+        )
+    };
+    for rec in [&banned[..], &[]] {
+        assert_eq!(
+            ffi(ktk_keeper_door_check, &door_check_in(rec, &q)),
+            Err(KTK_ERR_JOINS_ONLY)
+        );
+    }
+    assert_eq!(roll(&banned), Err(KTK_ERR_VALUE));
+    assert!(roll(&[]).is_ok());
+    // joins go through as before; another community's rollover still reads as a cid error
+    let j = join_request(&CID);
+    assert!(ffi(ktk_keeper_door_check, &door_check_in(&banned, &j.request)).is_ok());
+    let w = Writer::default().bytes(&[0x32; 32]).bytes(&[]).bytes(&q).done();
+    assert_eq!(ffi(ktk_keeper_door_check, &w), Err(ktk::Error::Cid.code() as i32));
+}
+
+/// V77 (vectors/f5f8, Amendment 43) through the c call: the restate's own output gives the leaf code, an
+/// innocent voided rollover sent again is taken, a banned (or banned and lifted) line's refused
+#[test]
+fn v77_through_the_rollover_check() {
+    use ktk::bans::{self, Bans};
+    let v = &load("f5f8/f5f8.json")["V77_voided_rollover"]["value"];
+    let a =
+        |x: &serde_json::Value| -> [u8; 32] { hex::decode(x.as_str().unwrap()).unwrap().try_into().unwrap() };
+    let lines = [a(&v["line heads"]["L1"]), a(&v["line heads"]["L2"])];
+    let seeds = [a(&v["line seeds"]["L1"]), a(&v["line seeds"]["L2"])];
+    let live = |h: &[u8; 32]| lines.contains(h).then_some(*h);
+    for c in v["cases"].as_array().unwrap() {
+        let b = &c["branch B"];
+        let p: Vec<u64> = b["position"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap())
+            .collect();
+        let reqs: Vec<Request> = b["requests"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| Request::parse(&hex::decode(r.as_str().unwrap()).unwrap()).unwrap())
+            .collect();
+        let branches = vec![vec![(Pos::new(p[0] as u16, p[1] as u32, p[2]), reqs)]];
+        let out = bans::restate_bans(&Bans::new(&[]).unwrap(), &[], &lines[..1], &branches, live);
+        let rec = out.bans.to_bytes(&CID);
+        for (i, name) in ["rollover of L1 sent again", "rollover of L2"].iter().enumerate() {
+            let old = Keypair::from_seed(&seeds[i]);
+            let q = rollover(&old, &kp("rk"), &kp("new"), 20 + i as u8);
+            let code = out.leaf_out(&lines[i]) as u32;
+            let got = ffi(
+                ktk_door_rollover_check,
+                &rollover_check_in(&rec, &q, &lines[i], &lines[i], code),
+            );
+            let want = c[*name].as_str().unwrap();
+            assert_eq!(
+                if got.is_ok() { "taken" } else { "refused" },
+                want,
+                "{} {name}",
+                c["name"]
+            );
+        }
+    }
 }

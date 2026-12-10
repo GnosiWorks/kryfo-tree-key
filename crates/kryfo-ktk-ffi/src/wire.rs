@@ -111,6 +111,11 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
+    /// nothing left to read
+    pub(crate) fn is_empty(&self) -> bool {
+        self.rest.is_empty()
+    }
+
     /// every field read, nothing left
     pub(crate) fn end(self) -> Result<(), Code> {
         if self.rest.is_empty() {

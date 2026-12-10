@@ -18,6 +18,12 @@ aes-gcm.workspace = true
 hpke.workspace = true
 zeroize.workspace = true
 unicode-normalization.workspace = true
+k256.workspace = true
+ml-dsa = { workspace = true, optional = true }
+
+[features]
+# ml-dsa-65 key generation for the owner chain (4.2), only at creation and restore
+owner-pq = ["dep:ml-dsa"]
 
 [dev-dependencies]
 hex.workspace = true

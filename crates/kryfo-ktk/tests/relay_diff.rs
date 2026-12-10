@@ -188,50 +188,75 @@ fn item_hash(it: &Value) -> String {
     hex::encode(&h(&[b.as_slice()])[..8])
 }
 
-#[test]
-fn relay_diff_verdicts() {
-    let (Ok(corpus), Ok(out)) = (std::env::var("KTK_DIFF_CORPUS"), std::env::var("KTK_DIFF_OUT")) else {
-        return;
-    };
+/// the V5 community the corpus items are checked against
+fn ctx() -> Ctx {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vectors/vectors-0.2.json");
     let v: Value = serde_json::from_slice(&std::fs::read(dir).unwrap()).unwrap();
     let field = |a: &str, b: &str| a32(&hex::decode(v[a]["value"][b].as_str().unwrap()).unwrap());
-    let cid = field("genesis", "cid");
-    let x = Ctx {
-        cid,
+    Ctx {
+        cid: field("genesis", "cid"),
         tk1: field("keys", "term key 1"),
         c1: field("owner_chain", "c_1"),
         gid: field("genesis", "entry id"),
         o0: field("keys", "O_0"),
         p: Parts::load(field("keys", "term key 1")),
-    };
-    let items: Vec<Value> = serde_json::from_slice(&std::fs::read(corpus).unwrap()).unwrap();
-    let mut res = Vec::with_capacity(items.len());
-    for it in &items {
-        let k = it["k"].as_str().unwrap();
-        let hsh = item_hash(it);
-        if k == "held" {
-            let c = it["c"].as_str().map_or(cid, |x| a32(&hex::decode(x).unwrap()));
-            let mut s = Store::new(c);
-            // go leaves out empty fields
-            let add: Vec<u16> = it["o"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|o| code(s.insert(&hex::decode(o.as_str().unwrap()).unwrap()).map(|_| ())))
-                .collect();
-            let now = it["now"].as_u64().unwrap_or(0);
-            res.push(json!({"h": hsh, "v": 0, "add": add, "state": state(&s, now)}));
-        } else {
-            let b = hex::decode(it["x"].as_str().unwrap_or("")).unwrap();
-            // go leaves out a false pending
-            let pending = matches!(x.p.check(k, &b), Some(Ok(c)) if c.is_pending());
-            if pending {
-                res.push(json!({"h": hsh, "v": verdict(k, &b, &x), "p": true}));
-            } else {
-                res.push(json!({"h": hsh, "v": verdict(k, &b, &x)}));
-            }
-        }
     }
+}
+
+/// the core's verdict on one corpus item, as relaycheck/diff_test.go reads it
+fn answer(it: &Value, x: &Ctx) -> Value {
+    let k = it["k"].as_str().unwrap();
+    let hsh = item_hash(it);
+    if k == "held" {
+        let c = it["c"].as_str().map_or(x.cid, |c| a32(&hex::decode(c).unwrap()));
+        let mut s = Store::new(c);
+        // go leaves out empty fields
+        let add: Vec<u16> = it["o"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|o| code(s.insert(&hex::decode(o.as_str().unwrap()).unwrap()).map(|_| ())))
+            .collect();
+        let now = it["now"].as_u64().unwrap_or(0);
+        return json!({"h": hsh, "v": 0, "add": add, "state": state(&s, now)});
+    }
+    let b = hex::decode(it["x"].as_str().unwrap_or("")).unwrap();
+    // go leaves out a false pending
+    let pending = matches!(x.p.check(k, &b), Some(Ok(c)) if c.is_pending());
+    if pending {
+        json!({"h": hsh, "v": verdict(k, &b, x), "p": true})
+    } else {
+        json!({"h": hsh, "v": verdict(k, &b, x)})
+    }
+}
+
+#[test]
+fn relay_diff_verdicts() {
+    let (Ok(corpus), Ok(out)) = (std::env::var("KTK_DIFF_CORPUS"), std::env::var("KTK_DIFF_OUT")) else {
+        return;
+    };
+    let x = ctx();
+    let items: Vec<Value> = serde_json::from_slice(&std::fs::read(corpus).unwrap()).unwrap();
+    let res: Vec<Value> = items.iter().map(|it| answer(it, &x)).collect();
     std::fs::write(out, serde_json::to_vec(&res).unwrap()).unwrap();
+}
+
+/// the live differential fuzzer's helper (relaycheck/difffuzz_test.go): corpus items as json lines on fd 3,
+/// one verdict line each on fd 4, until fd 3 ends. only with KTK_DIFF_HELPER set; a panic ends the process,
+/// which the fuzzer reports with the input
+#[test]
+fn relay_diff_helper() {
+    use std::io::{BufRead, Write};
+    if std::env::var_os("KTK_DIFF_HELPER").is_none() {
+        return;
+    }
+    let x = ctx();
+    let r = std::io::BufReader::new(std::fs::File::open("/dev/fd/3").unwrap());
+    let mut w = std::io::BufWriter::new(std::fs::OpenOptions::new().write(true).open("/dev/fd/4").unwrap());
+    for line in r.lines() {
+        let it: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        serde_json::to_writer(&mut w, &answer(&it, &x)).unwrap();
+        w.write_all(b"\n").unwrap();
+        w.flush().unwrap();
+    }
 }

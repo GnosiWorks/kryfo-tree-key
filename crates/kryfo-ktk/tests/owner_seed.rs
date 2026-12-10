@@ -218,6 +218,11 @@ fn a_freeze_stays_when_a_named_base_arrives() {
     s.insert(&x.encode()).unwrap();
     let st = resolve(&s, NOW).unwrap();
     assert!(st.frozen, "frozen undone by an entry the old owner publishes");
+    // an owner dispute proves no entry on or off the chain
+    assert_eq!(
+        st.on_chain(c.requests.pos(), &c.requests.id()),
+        Ok(kryfo_ktk::fork::OnChain::Unresolved)
+    );
 }
 
 #[test]

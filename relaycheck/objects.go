@@ -245,6 +245,10 @@ func (p *Part) Items(rekeyKind byte) ([][]byte, error) {
 
 // Verify checks the part's signature under the term key of its object's term
 func (p *Part) Verify(termKey []byte) error {
+	// a part not read by ParsePart has no signed bytes
+	if len(p.raw) < sigLen {
+		return Truncated
+	}
 	return verify(termKey, "part", p.raw[:len(p.raw)-sigLen], p.Sig[:])
 }
 

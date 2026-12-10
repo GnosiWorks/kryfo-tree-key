@@ -4,6 +4,7 @@
 //! store wrote it. a crash then loses at most an unsent signature, never the floor or a named line
 
 use crate::bans::Bans;
+use crate::caps::CLOCK_AHEAD;
 use crate::digest::{Build, DAY, DigestHeader, list_hour};
 use crate::error::{Error, Result};
 use crate::heartbeat::Heartbeat;
@@ -135,6 +136,19 @@ impl<S: Store> Keeper<S> {
         Ok(())
     }
 
+    /// a valid dispute (10.7, Dispute::verify) freezes its line: kind 2, a kind 1 ban of it replaced, and
+    /// named for the next rekey. the new record is written first; a line already frozen changes nothing
+    pub fn freeze(&mut self, line: &[u8; 32]) -> Result<()> {
+        let mut next = self.bans.clone();
+        next.freeze(line);
+        if next == self.bans {
+            return Ok(());
+        }
+        self.store.save_bans(&next.to_bytes(&self.cid))?;
+        self.bans = next;
+        Ok(())
+    }
+
     /// after the rekey that shut these lines out is stored (AO-4): they leave the named set once the record
     /// without them is written, and the lines still named come back. pass the lines the rekey was built for,
     /// never the named set read again: a ban applied since stays named for the next rekey. a crash before
@@ -184,6 +198,47 @@ pub fn removal(
     Ok((leaves.into_iter().collect(), gone))
 }
 
+/// where a repair is signed (8.2, FK-6, Amendment 41) and which voided states it is planned from
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RepairStamp {
+    pub period: u32,
+    pub time: u64,
+    /// per branch, how many of its voided rekeys, from its first on, go to the repair as states
+    pub kept: Vec<usize>,
+}
+
+/// the repair's period and time: the clock stamped forward to the start's period (5.6) and to the period of
+/// every voided rekey it repairs, `max(clock, P x that period)`. branches: each voided branch's rekeys in
+/// chain order as (entry time, period). an entry whose time is more than D after the clock was applied by
+/// no member (5.6), nor was anything after it in its branch: it and the rest of its branch are left out of
+/// the states, and its period does not count. kept cuts only the states: every newcomer of a dropped branch
+/// is still named to the repair as joined (FK-7), which takes a named newcomer without its state. with history
+/// on every period is 0 and the time is the clock
+pub fn repair_stamp(now: u64, p: u16, start_period: u32, branches: &[Vec<(u64, u32)>]) -> RepairStamp {
+    let limit = now.saturating_add(CLOCK_AHEAD);
+    let kept: Vec<usize> = branches
+        .iter()
+        .map(|b| b.iter().take_while(|(t, _)| *t <= limit).count())
+        .collect();
+    let voided = branches
+        .iter()
+        .zip(&kept)
+        .flat_map(|(b, &n)| b[..n].iter().map(|x| x.1))
+        .max()
+        .unwrap_or(0);
+    let p = u64::from(p);
+    let clock = now
+        .checked_div(p)
+        .map_or(0, |c| u32::try_from(c).unwrap_or(u32::MAX));
+    let period = clock.max(start_period).max(voided);
+    let time = if p == 0 {
+        now
+    } else {
+        now.max(p.saturating_mul(u64::from(period)))
+    };
+    RepairStamp { period, time, kept }
+}
+
 /// AO-7: the keeper signs a heartbeat every hour
 pub const HEARTBEAT_EVERY: u64 = 3_600;
 const HOUR: u64 = 3_600;
@@ -227,6 +282,9 @@ pub struct Tick {
     pub since: u64,
     /// the period of this term's start: entries, digests and heartbeats are stamped no lower (5.6)
     pub start_period: u32,
+    /// the period of the newest repair this keeper signed in its term (repair_stamp), 0 for none: what follows
+    /// it is stamped no lower either, so a repair stamped ahead of the clock does not stall the loop (5.6)
+    pub repair_period: u32,
     /// the last heartbeat stored, by its time
     pub heartbeat: Option<u64>,
     /// the last daily digest stored, by its window start time
@@ -245,7 +303,7 @@ pub struct Tick {
 }
 
 /// what the keeper does now. period and time are what it signs at: the clock, stamped forward to the
-/// start's period (5.6)
+/// start's period and to the period of a repair stamped ahead (5.6)
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Due {
     /// the stamped period is below the floor (the clock went back): nothing is signed before wake
@@ -275,11 +333,12 @@ pub fn plan(floor: u32, named: bool, t: &Tick) -> Due {
         .now
         .checked_div(p)
         .map_or(0, |c| u32::try_from(c).unwrap_or(u32::MAX));
-    let period = clock.max(t.start_period);
+    let from = t.start_period.max(t.repair_period);
+    let period = clock.max(from);
     let time = if p == 0 {
         t.now
     } else {
-        t.now.max(p.saturating_mul(u64::from(t.start_period)))
+        t.now.max(p.saturating_mul(u64::from(from)))
     };
     let mut d = Due {
         period,

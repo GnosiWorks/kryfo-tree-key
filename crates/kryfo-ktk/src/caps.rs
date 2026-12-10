@@ -10,6 +10,8 @@ pub const OWNER_ROTATIONS: u16 = 64;
 pub const SETTING_VALUE: usize = 512;
 pub const FORK_EVIDENCE_ITEM: usize = 4_096;
 pub const DESCRIPTOR: usize = 65_536;
+/// an outside object before its owner key's signature (11.4)
+pub const OUTSIDE_OBJECT: usize = 65_536;
 pub const DESCRIPTOR_STARTS: usize = 5;
 pub const ENTITLEMENT: usize = 512;
 pub const STATE_BLOB: usize = 64 * 1024 * 1024;

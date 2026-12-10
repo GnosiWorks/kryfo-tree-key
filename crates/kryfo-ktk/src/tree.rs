@@ -342,6 +342,40 @@ impl KeeperTree {
         fresh: &[Key],
         input: &RekeyInput,
     ) -> Result<(Self, Rekey)> {
+        Self::keyed(cid, mode, history, depth, leaves, fresh, input, true)
+    }
+
+    /// a rebuild (kind 3, 7.4) of a tree that holds only these leaves, resting on the epoch input.prev's
+    /// chain is in (with history on, input.back holds that epoch's back keys). the keeper's fallback after a
+    /// void it cannot repair in place (8.2): its tree is the voided branch's, so the members come from the
+    /// resolved chain, not from the tree, and every key is fresh: nothing a voided branch or a removed leaf
+    /// held wraps anything
+    pub fn rebuild_from(
+        cid: Cid,
+        mode: Mode,
+        history: History,
+        depth: u8,
+        leaves: &[u32],
+        fresh: &[Key],
+        input: &RekeyInput,
+    ) -> Result<(Self, Rekey)> {
+        if leaves.is_empty() {
+            return Err(Error::Value);
+        }
+        Self::keyed(cid, mode, history, depth, leaves, fresh, input, false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn keyed(
+        cid: Cid,
+        mode: Mode,
+        history: History,
+        depth: u8,
+        leaves: &[u32],
+        fresh: &[Key],
+        input: &RekeyInput,
+        first: bool,
+    ) -> Result<(Self, Rekey)> {
         let cap = capacity(depth)?;
         history.check_period(input.period)?;
         if leaves.windows(2).any(|w| w[0] >= w[1]) {
@@ -366,7 +400,7 @@ impl KeeperTree {
         for &j in leaves {
             t.add_count(cap + j, 1);
         }
-        let r = t.rebuild_as(fresh, input, true)?;
+        let r = t.rebuild_as(fresh, input, first)?;
         Ok((t, r))
     }
 

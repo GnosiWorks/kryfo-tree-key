@@ -61,7 +61,7 @@ hex string of `vectors/`, splits framed fields, puts each target's selectors in 
 every target in steps of `FUZZ_ROUND` seconds (`FUZZ_JOBS` targets at a time) until 24 hours of fuzzing are
 done, and passes when no crash, leak, oom or timeout was written (slow units are listed, not failed). The hours
 done are kept in `KTK_FUZZ_WORK/gate-seconds`, so a gate stopped by a shutdown goes on where it stopped when run
-again; remove that file to start a new gate. With 2 jobs and 22 targets each target gets about 2 h 10 m of the
+again; remove that file to start a new gate. With 2 jobs and 31 targets each target gets about 1 h 33 m of the
 24.
 
 A found input goes into a failing test next to the code it hits, then the fix; the artifact stays out of the

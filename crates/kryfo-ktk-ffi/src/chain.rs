@@ -2,7 +2,7 @@
 
 use ktk::codec;
 use ktk::entry::{self, Entry};
-use ktk::fork::{self, Inserted, State, Store};
+use ktk::fork::{self, Inserted, OnChain, State, Store};
 use ktk::types::{Head, Pos};
 use zeroize::Zeroizing;
 
@@ -71,6 +71,63 @@ pub(crate) fn store_insert(inp: &[u8]) -> Result<Out, Code> {
     let mut w = Writer::default();
     w.bytes(&s.to_bytes()).bytes(&results);
     w.bytes(&view(st.as_ref()));
+    Ok(w.done())
+}
+
+/// an entry as (pos, id), 46 B; empty for none
+fn opt_entry(b: &[u8]) -> Result<Option<Head>, Code> {
+    if b.is_empty() {
+        return Ok(None);
+    }
+    let mut r = codec::Reader::new(b);
+    let h = Head::read(&mut r)?;
+    r.finish()?;
+    Ok(Some(h))
+}
+
+pub(crate) fn store_on_chain(inp: &[u8]) -> Result<Out, Code> {
+    let mut r = Reader::new(inp);
+    let cid = r.array()?;
+    let blob = r.bytes()?;
+    let now = r.u64()?;
+    let items = r.list(PAGE)?;
+    r.end()?;
+    let heads = items
+        .iter()
+        .map(|b| opt_entry(b)?.ok_or(crate::FRAMING))
+        .collect::<Result<Vec<Head>, Code>>()?;
+    let s = Store::from_bytes(blob, &cid)?;
+    let st = fork::resolve(&s, now);
+    let mut out = Vec::with_capacity(heads.len());
+    for h in &heads {
+        let x = match &st {
+            Some(st) => st.on_chain(h.pos, &h.id)?,
+            None => OnChain::Unresolved,
+        };
+        out.push(match x {
+            OnChain::Unresolved => 0,
+            OnChain::On => 1,
+            OnChain::Settled => 2,
+            OnChain::Off => 3,
+        });
+    }
+    let mut w = Writer::default();
+    w.bytes(&out);
+    Ok(w.done())
+}
+
+pub(crate) fn door_again(inp: &[u8]) -> Result<Out, Code> {
+    let mut r = Reader::new(inp);
+    let cid = r.array()?;
+    let blob = r.bytes()?;
+    let now = r.u64()?;
+    let applied = opt_entry(r.bytes()?)?;
+    r.end()?;
+    let s = Store::from_bytes(blob, &cid)?;
+    let st = fork::resolve(&s, now);
+    let again = ktk::door::take_again(st.as_ref(), applied)?;
+    let mut w = Writer::default();
+    w.u32(u32::from(again));
     Ok(w.done())
 }
 

@@ -98,6 +98,35 @@ pub fn read_auth_seed(root: &Key, salt: &[u8; 16], cid: &Cid) -> Zeroizing<Key> 
     Zeroizing::new(hkdf(root, salt, "read-auth", &[cid]))
 }
 
+/// the read-auth key pair (8.5): sk = HKDF(read-auth seed, salt = cid, LBL("read-auth key") || u8 i) for
+/// i = 0, 1, ..., the first with 0 < sk < n (secp256k1 order, big endian); the public key is the x-only
+/// (BIP-340) key of sk, the x of sk*G as it is, no parity step. the keeper puts it at 8.1 offset 60, members
+/// and readers answer NIP-42 with sk
+pub fn read_auth_key(seed: &Key, cid: &Cid) -> (Zeroizing<Key>, [u8; 32]) {
+    for i in 0..=u8::MAX {
+        let sk = Zeroizing::new(hkdf(seed, cid, "read-auth key", &[&[i]]));
+        if let Some(pk) = read_auth_public(&sk) {
+            return (sk, pk);
+        }
+    }
+    // each try fails with chance below 2^-127
+    unreachable!("256 read-auth tries out of range")
+}
+
+/// the x-only public key of sk, None unless 0 < sk < n
+pub fn read_auth_public(sk: &Key) -> Option<[u8; 32]> {
+    use k256::elliptic_curve::PrimeField;
+    use k256::elliptic_curve::point::AffineCoordinates;
+    use k256::{FieldBytes, ProjectivePoint, Scalar};
+    let s: Option<Scalar> = Scalar::from_repr(FieldBytes::from(*sk)).into();
+    let s = Zeroizing::new(s?);
+    if bool::from(s.is_zero()) {
+        return None;
+    }
+    let x = ProjectivePoint::mul_by_generator(&s).to_affine().x();
+    Some(x.into())
+}
+
 /// first 16 B of HMAC(R, LBL("root check") || cid || period)
 pub fn kcv(root: &Key, cid: &Cid, period: u32) -> [u8; 16] {
     let m = hmac(

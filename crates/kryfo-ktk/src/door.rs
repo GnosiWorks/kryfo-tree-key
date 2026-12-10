@@ -6,6 +6,7 @@ use crate::certificate::{self, Certificate};
 use crate::codec::{Put, Reader, check_text, size_class};
 use crate::epoch::tick_n;
 use crate::error::{Error, Result};
+use crate::fork::{OnChain, State};
 use crate::label::hl;
 use crate::sig::{self, Keypair, PublicKey, Sig};
 use crate::tree::{History, KeeperTree, MAX_DEPTH, Rekey};
@@ -37,6 +38,20 @@ pub fn rollover_commitment(rk: &PublicKey) -> [u8; 32] {
 }
 
 /// H(LBL("door request") || the plaintext without padding)
+/// the door's dedup by request hash, again after a void (FK-5, Amendment 43): a hash the door took before is
+/// taken again only when the entry that applied it (the continuity entry of a rollover, the requests entry of
+/// a join) is off the resolved chain. no applying entry stored yet, no state, an entry on the chain or not
+/// proven off (a dispute, above the head): dropped. the row then stores the new applying entry in the same
+/// transaction, so a replay of the same bytes is dropped again until that entry is voided in turn: one take
+/// per void, and only a new term can void. the door checks run again on every take (rollover_check: a line
+/// whose old rollover came back on the chain no longer holds old Mc live)
+pub fn take_again(st: Option<&State>, applied: Option<Head>) -> Result<bool> {
+    let (Some(st), Some(h)) = (st, applied) else {
+        return Ok(false);
+    };
+    Ok(st.on_chain(h.pos, &h.id)? == OnChain::Off)
+}
+
 pub fn request_hash(plaintext: &[u8]) -> Id {
     hl("door request", &[plaintext])
 }

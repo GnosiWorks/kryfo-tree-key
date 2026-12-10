@@ -72,3 +72,16 @@ pub(crate) fn post_key(inp: &[u8]) -> Result<Out, Code> {
     w.bytes(&*k).bytes(&commit);
     Ok(w.done())
 }
+
+/// the read-auth key pair of 8.5 from a read-auth seed a member or reader holds: sk for NIP-42, and the
+/// x-only public key the keeper's rekey carries at offset 60
+pub(crate) fn read_auth_key(inp: &[u8]) -> Result<Out, Code> {
+    let mut r = Reader::new(inp);
+    let cid = r.array()?;
+    let seed: Zeroizing<[u8; 32]> = Zeroizing::new(r.array()?);
+    r.end()?;
+    let (sk, pk) = epoch::read_auth_key(&seed, &cid);
+    let mut w = Writer::default();
+    w.bytes(&*sk).bytes(&pk);
+    Ok(w.done())
+}
