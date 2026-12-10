@@ -9,7 +9,8 @@ Kryfo Tree Key (KTK) is a small library for end-to-end encrypted groups, channel
 that only ever store ciphertext. A relay can't read anything and doesn't decide anything.
 
 KTK has no networking, no clock and no storage. Bytes go in, bytes come out. Tor, relays and the disk are the app's
-job, and the app also hands KTK every random byte it uses, so any test run can be replayed exactly.
+job. The core takes every random byte from its caller, so any test run can be replayed exactly; the C interface
+that apps use draws those bytes from the operating system itself, so no app can store or replay them.
 
 The core idea is old, on purpose: a binary tree of keys, the Logical Key Hierarchy (Wong, Gouda and Lam, 1998;
 RFC 2627). Each member sits at a leaf. A phone holds only the keys on the path from its own leaf up to the top,
