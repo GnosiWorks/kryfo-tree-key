@@ -1,6 +1,6 @@
 # Kryfo Tree Key (KTK)
 
-Not audited yet. Specification outline 0.1.3 (frozen), November 2026. Nothing here has shipped in Kryfo yet.
+Not audited yet. Specification outline 0.1.3 (draft), November 2026. Nothing here has shipped in Kryfo yet.
 
 ## What it is
 

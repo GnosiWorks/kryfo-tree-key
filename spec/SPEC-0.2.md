@@ -3333,7 +3333,7 @@ OpenSSL, not 2.1.
 V6 and V11 share one relay write key for brevity; the relay vectors use one per start (6.1).
 
 ## 15. Numbers that changed from the outline
-Sizes are not frozen (outline, "What the freeze does not cover", item 1). Every change, for the outline's next
+Sizes are not frozen (outline, "What this outline does not fix", item 1). Every change, for the outline's next
 edit:
 
 | outline | was | now (computed) | why |

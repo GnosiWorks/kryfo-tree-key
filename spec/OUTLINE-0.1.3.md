@@ -2,25 +2,25 @@
 
 Section 17 amends this outline.
 
-Version 0.1.3 (outline), 2026-11-26. FROZEN. Not audited yet.
+Version 0.1.3 (outline), draft. Not reviewed, not audited yet.
 
 This is an outline of the specification, not the specification. It fixes the structure, the rules and the
 choices; the byte layouts come in 0.2. Sizes are marked (measured) when they come from a prototype, (computed)
 when they are arithmetic on measured values, and (guess) otherwise. Points still open are marked OPEN. Rules
 with an id (for example FK-3) are mapped to the simulator invariants and tests that check them in the test plan;
-deployment rules are checked by review. A value marked (decided) was chosen by the project on the date given;
+deployment rules are checked by review. A value marked (decided) was chosen by the project;
 where it is also marked (guess), it is the starting default until the simulator or a beta measures it.
 
 Numbering: outline versions are 0.1, 0.1.1, 0.1.2, 0.1.3 and so on. The byte-level specification is 0.2.
 
-### What "frozen" means
-- The rules, rule ids, section numbers and decided values in this outline no longer change silently. Spec 0.2
+### How this draft changes
+- The rules, rule ids, section numbers and decided values in this outline do not change silently. Spec 0.2
   is written from this text.
-- A change is made only by a dated amendment in section 17, agreed by the project owner before it is
+- A change is made only by an amendment in section 17, agreed by the project owner before it is
   written in. The amendment says what changed, why, and which rule ids it touches. The body text is then edited
   to match, and the changelog names the amendment.
 
-What the freeze does not cover:
+What this outline does not fix:
 1. Byte layouts, field orders, exact sizes and test vectors: these are fixed in spec 0.2, not here.
 2. Values marked (guess), including decided defaults that are still guesses (T, the succession step, the vote
    wait, the repair limit, retention, F, ban windows, batch timings): the simulator and a beta may change them.
@@ -30,27 +30,27 @@ What the freeze does not cover:
    chain with its post-quantum reserve (4, 4.2, 10).
 
 ### Changes
-- 0.1.3 (2026-11-26): FROZEN. Decided values written in: keeper-capable set sizes (AO-6, TK-2), takeover
+- 0.1.3: decided values written in: keeper-capable set sizes (AO-6, TK-2), takeover
   timeouts as defaults (TK-3, TK-6), a rebuild after every takeover except a planned hand-off (TK-9), the repair
   limit of 64 voided rekeys (FK-6), outline numbering, co-signed powerful entries as a later owner switch (14),
   the join time target measured from "request sent" (7.1), scheduled posts held on the sender's device on the
   0.7.1 line (PO-3), signatures out of every link and identity with one strict Ed25519 rule (2.1,
   2.2), and the X-Wing crate rule with the Go cross-check as a gate (2.3). The title gives the full name first.
   Section 14 split into decided and still open; section 17 added for amendments.
-- 0.1.2 (2026-11-26): one strict Ed25519 rule for every implementation, and chain links, evidence and term
+- 0.1.2: one strict Ed25519 rule for every implementation, and chain links, evidence and term
   comparisons over the unsigned entry, so signature bytes never decide order, identity or forks (2.1, 2.2). X-Wing
   rules: seed keys, all-zero shares refused, the Go cross-check as a gate (2.3). Input caps, error contents and
   state blobs bound to a community (2.4). Roles recomputed at the named position (3). A join packet is sent only
   after its entries are read back from the home relay; join keys single use (7.1). Post names only from the
   verified certificate; scheduled posts keyed at release (5.5). Random leaves for joins (6).
-- 0.1.1 (2026-11-26): two entries at one position now has one rule, decided from signed objects only, with
+- 0.1.1: two entries at one position now has one rule, decided from signed objects only, with
   finality, a repair rekey and evidence the relay keeps (8.5 to 8.8). Takeover uses a quorum of keeper-capable
   devices with timeouts tied to F, and a stolen keeper is fenced by term, door keys and a rebuild (8.4). The
   owner chain rules are written out (4.1 to 4.4). Order across several relays (5.4), the always-online device
   (8.3), per-community Tor circuits and a worked rotating-tags option (11.3) are spelled out. The hash
   tie-break is gone. Epochs are named by entry hash. Section 16 lists outside design questions and where each
   is answered.
-- 0.1 (2026-11-25): first outline.
+- 0.1: first outline.
 
 ## 0. What KTK is for
 
@@ -115,7 +115,7 @@ enforced by cryptography; stopping mass-made accounts without identity or paymen
   fork can never produce the same key, even when both call their epoch "501" (invariant 8, test 4). The epoch id
   hashes the entry without its signature (2.2).
 
-### 2.1 One Ed25519 rule (SIG-1, decided 2026-11-26)
+### 2.1 One Ed25519 rule (SIG-1)
 Different Ed25519 libraries accept different sets of signatures (small-order points, non-canonical encodings,
 the cofactored or cofactorless equation). If the relay and a member, or two members, disagree on one signature,
 the community splits. So every KTK implementation, the relay's checker included, accepts a signature only if:
@@ -136,7 +136,7 @@ What each side does (application profile, section 11):
 - Both run the same vector file and a differential fuzzer against each other (test 26). A library update that
   changes any answer fails the build.
 
-### 2.2 Signatures never decide order, identity or forks (SIG-2, decided 2026-11-26)
+### 2.2 Signatures never decide order, identity or forks (SIG-2)
 - Every hash that links or names an entry is over the unsigned entry: `entry id = H("ktk/1 entry" 0x00 ||
   header || body)`, without the signature. That covers the previous hash, a term start's base, the predecessor
   hash of an owner rotation (4.3), the epoch id (EP-1), the head prefix in posts, and votes.
@@ -150,7 +150,7 @@ What each side does (application profile, section 11):
   can sign the same bytes with another nonce, so full-byte identity was never the right notion. The strict rule
   stays, because a split on accept or refuse is not fixed by hashing.
 
-### 2.3 X-Wing rules (XW-1, decided 2026-11-26)
+### 2.3 X-Wing rules (XW-1)
 - The suite is X-Wing with HKDF-SHA256 and AES-256-GCM, base mode. In the Rust core this is the `hpke` crate,
   0.15.2 or later, with the KEM type `XWingRejectNonContrib`, which refuses an all-zero X25519 share as Go's
   crypto/hpke does. The default `XWing` type accepts it and must not be used.
@@ -244,7 +244,7 @@ id, rotations, term, sequence, previous hash, signer key id) is always clear, an
 bytes, so a relay can check who signed which position without reading the body.
 
 The envelope reserves room for one optional second signature by another admin, for co-signed powerful entries,
-decided 2026-11-26 as a later owner switch and not used in 0.x. Its place in the bytes and how it relates to the
+decided as a later owner switch and not used in 0.x. Its place in the bytes and how it relates to the
 entry id (2.2) are fixed in 0.2.
 
 A term start is the entry at sequence 0 of a term. Its previous hash names its base: the last entry of the earlier
@@ -305,7 +305,7 @@ keeps a counter inside the ciphertext, so gaps are visible.
 - PO-2: media in a post is checked, after decryption, against the hashes listed in the signed post.
 - PO-3: a scheduled post, where the application offers them, is held by the sender's device or sealed so that its
   key is wrapped under the epoch current at release, not at scheduling; otherwise a member removed in between could
-  open it and a joiner from that window could not. Decided 2026-11-26 for the Kryfo profile: scheduled posts go
+  open it and a joiner from that window could not. Decided for the Kryfo profile: scheduled posts go
   on the Kryfo 0.7.1 line, not 0.7; the sender's device holds them and seals them at release, so the relay needs
   no change.
 
@@ -352,7 +352,7 @@ entries in force, and (history off) the keys of the last 50 posts.
   admitted on a state no one else can see.
 - JN-2: the X-Wing key in a join, rollover or rebuild request is single use. The door refuses a second request
   that carries it.
-- The join time target (decided 2026-11-26): over Tor, p50 under 5 s, measured from "request sent". The door's
+- The join time target: over Tor, p50 under 5 s, measured from "request sent". The door's
   proof of work (about 5 s on a mid-range phone, guess) runs before that and is shown as its own step ("A quick
   check runs first"); it is not counted in the target. Checked in the application's own tests, not the library's.
 
@@ -448,7 +448,7 @@ supports a headless keeper: a desktop or a small server run by the owner or an a
   anywhere. After a crash it republishes the same bytes; it never signs that position again.
 - AO-5: It sends its head to the other keeper-capable devices with each append, coalesced to at most one every 5
   minutes. This bounds what a takeover can roll back (5.3).
-- AO-6 (decided 2026-11-26): above 5,000 members, a keeper-capable set of four (the keeper and three voters), so
+- AO-6: above 5,000 members, a keeper-capable set of four (the keeper and three voters), so
   any two of the three voters can take over without the owner (8.4); this survives one lost voter and a lost
   keeper at once. At 5,000 members or fewer, a set of two: the other device takes over alone. Applications warn
   against a set of three, which needs both others online and so stays alive less often than two or four.
@@ -465,7 +465,7 @@ at most four, by their admin keys, and an order of succession among them. Grants
 owner key, and every owner rotation clears them: after a rotation the owner must sign a fresh term start before
 any takeover is possible. A takeover never uses the owner chain seed or any owner chain key.
 
-TK-2, the quorum: a strict majority of V. Recommended sets (decided 2026-11-26, AO-6): four above 5,000 members,
+TK-2, the quorum: a strict majority of V. Recommended sets (decided, AO-6): four above 5,000 members,
 two at or below; three is warned against.
 
 | keeper-capable devices (keeper included) | voters in V | votes needed | what it means |
@@ -482,7 +482,7 @@ valid takeovers at one term need a voter to sign twice, which is itself signed e
 TK-3, when a voter may vote. Only when one of these holds:
 - the keeper has been silent for T on the admin channel and on every relay the voter reads (no entry, no
   heartbeat, no message). Relay silence alone never counts, so a relay that withholds heartbeats cannot provoke a
-  takeover. T is set in the owner-signed term start: default 2F, 6 hours (decided 2026-11-26 as the default,
+  takeover. T is set in the owner-signed term start: default 2F, 6 hours (decided as the default,
   value a guess until the simulator and a beta), the owner may set 1 to 72 hours. The field is fixed in 0.2;
 - the voter holds fork evidence in the current term (8.7), which anyone can check;
 - a "keeper lost" report signed by the owner key or by the admin key of the admin who runs the keeper (from
@@ -521,7 +521,7 @@ TK-8, fencing a stolen keeper. A takeover fences writes at once and reads only a
 | every tree key, the read-auth seed, the mention seed | the rebuild (7.4): fresh keys for the whole tree, new read-auth and mention seeds | when the rebuild completes (31-78 minutes over Tor at 100k if 7.4 picks rebuild keys, computed) |
 | the roster and its admin log copy | nothing | lost for good: the thief keeps every pseudonym, leaf and join time, and every post up to the rebuild |
 
-TK-9, rebuild or not (decided 2026-11-26). After every takeover except a planned hand-off (for silence, a lost
+TK-9, rebuild or not. After every takeover except a planned hand-off (for silence, a lost
 report or evidence), the new keeper runs the rebuild (7.4) before it answers joins, because "gone" and "seized"
 look the same from outside. After a planned hand-off it does not. The cost depends on the rebuild chosen in 7.4
 (OPEN): about 117 MB from the new keeper at 100k with rebuild keys (computed), about 0.7-0.9 GB without.
@@ -584,7 +584,7 @@ any removal: under the fresh key of its child on that path, and under every vers
 version of a removed member's own path is ever used as a wrapping key, so it opens nothing (invariant 19, test 19).
 Every other member, whichever version it holds, opens it. With history on, it also seals the content keys of every
 voided epoch under the new epoch, so posts sent in the voided window stay readable. Cost: about 33 wraps per voided
-rekey at 100k (computed from 7.3). The repair limit (decided 2026-11-26 as the starting value, guess): up to 64
+rekey at 100k (computed from 7.3). The repair limit (decided as the starting value, guess): up to 64
 voided rekeys are repaired in place (about 2,100 wraps at 100k, near a 1% batch, computed); above 64 the keeper
 runs the rebuild instead (7.4).
 
@@ -723,7 +723,7 @@ KCV, padding classes, and X-Wing seal and open with fixed seeds, checked by two 
 
 ## 14. Decided and open issues (0.1.3)
 
-Frozen as written, values decided on 2026-11-26 (written into the sections named):
+As written, with these decided values (written into the sections named):
 1. Two entries at one position (8.5): the rule FK-1 to FK-10 as written; decided: repair limit 64 voided rekeys
    before a rebuild (FK-6, starting value, guess).
 2. Takeover (8.4): the rule TK-1 to TK-9 as written; decided: defaults T = 6 hours (owner may set 1 to 72), 20
@@ -772,14 +772,14 @@ Nostr).
 | Should storage tags rotate? | worked out in MD-3: it helps against a copied database, little against the live relay, and costs catch-up and cursors; the default keeps stable stream ids and rotates mention addresses | 11.3 (MD-3) |
 | Members without the whole tree cannot check everything. | they do not need the tree: every post is signed by a pseudonym with a certificate from the keeper, and every state change is a signed chain entry they can check from clear headers | 3, 5.1, 7.1 |
 
-## 17. Amendments after the freeze
+## 17. Amendments
 
-Each amendment gets a dated heading ("Amendment 1, YYYY-MM-DD"), the yes it was agreed with, what changed and
-why, and the rule ids it touches. The amendments below are in force. The body above stays as frozen and is not
-edited for them (decided 2026-11-27); where the two differ, the amendment wins. Spec 0.2 follows them.
+Each amendment gets a heading ("Amendment 1"), the yes it was agreed with, what changed and
+why, and the rule ids it touches. The amendments below are in force. The body above stays as written and is not
+edited for them; where the two differ, the amendment wins. Spec 0.2 follows them.
 
-### Amendment 1, 2026-11-27: keys inside the entry that creates an epoch
-- Agreed: 2026-11-27. Rule ids: EP-1 (2, 6).
+### Amendment 1: keys inside the entry that creates an epoch
+- Rule ids: EP-1 (2, 6).
 - Was: every key derived from an epoch takes the epoch id as input.
 - Now: the epoch id is the entry id of the rekey that creates the epoch, and that entry holds values derived
   from the new root (the key check value, the read-auth key, the history link and, through its parts root, the
@@ -792,8 +792,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Why the aim of EP-1 holds: the salt is fresh per entry, so two branches that both write "epoch 501" still get
   different keys, and the predecessor id fixes the branch.
 
-### Amendment 2, 2026-11-27: votes and proofs outside the entry id
-- Agreed: 2026-11-27. Rule ids: SIG-2 (2.2), TK-7 (8.4), FK-1, FK-8 (8.5, 8.7).
+### Amendment 2: votes and proofs outside the entry id
+- Rule ids: SIG-2 (2.2), TK-7 (8.4), FK-1, FK-8 (8.5, 8.7).
 - Was: a term start carries the quorum's votes, and two entries are the same entry when their unsigned bytes are
   equal and both signatures verify.
 - Now: votes, hand-off and keeper lost proofs, and the later optional co-signature travel in a trailer after
@@ -803,15 +803,15 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   majority, would have a new entry id, and by FK-1 two starts at one term void each other. A third vote that
   arrives late would split a takeover.
 
-### Amendment 3, 2026-11-27: the void position of a rotation
-- Agreed: 2026-11-27. Rule ids: OW-3 (4.3).
+### Amendment 3: the void position of a rotation
+- Rule ids: OW-3 (4.3).
 - Was: the position from which O_k-1's entries are void is 8 B; rotation body 136 B.
 - Now: 12 B, the term (u32) then the sequence number (u64), with the rotation count fixed at k-1. Rotation body
   140 B (375 B as an entry in spec 0.2); 64 rotations stay in the 32 KB class.
 - Why: once terms exist, a sequence number alone is ambiguous across terms.
 
-### Amendment 4, 2026-11-27: removing a keeper-capable admin uses rebuild keys
-- Agreed: 2026-11-27. Rule ids: 7.4, TK-8, TK-9. Closes still-open item 1 of section 14.
+### Amendment 4: removing a keeper-capable admin uses rebuild keys
+- Rule ids: 7.4, TK-8, TK-9. Closes still-open item 1 of section 14.
 - Now: each member keeps the X-Wing key of its join or last rollover as a rebuild key, replaced at each
   rollover; the keeper keeps the public keys in the roster (about 122 MB at 100k) and seals a fresh leaf key and
   a new certificate to each member. No member round trip. Agreed at about 160 MB from the keeper at 100k, with
@@ -820,8 +820,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Rejected: every member asking the door again (0.7 to 0.9 GB through the keeper at 100k, and a round trip for
   every member).
 
-### Amendment 5, 2026-11-27: the pinned owner chain with the post-quantum reserve
-- Agreed: 2026-11-27. Rule ids: OW-1 to OW-4 (4.1 to 4.4), 10. Closes still-open item 2 of
+### Amendment 5: the pinned owner chain with the post-quantum reserve
+- Rule ids: OW-1 to OW-4 (4.1 to 4.4), 10. Closes still-open item 2 of
   section 14.
 - Now: the pinned chain of 4.1 to 4.4 is the owner chain. r_k is taken: the hash of an ML-DSA-65 public key
   whose 32 B seed is derived from s_k. In version 1 that key signs nothing; it is pinned so that a later version
@@ -829,8 +829,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Rejected: a one-step "next owner" commitment (a revealed owner key could fork the chain), the pinned chain
   without the reserve (no post-quantum room), and a zero reserve (zero bytes cannot later commit to a key).
 
-### Amendment 6, 2026-11-27: owner voids are owner starts and rotation void positions
-- Agreed: 2026-11-27. Rule ids: 3, 5.1, FK-0, FK-1, OW-3.
+### Amendment 6: owner voids are owner starts and rotation void positions
+- Rule ids: 3, 5.1, FK-0, FK-1, OW-3.
 - Was: the owner signs "voids" (3), and "void" is among the clear entry types (5.1).
 - Now: version 1 has no void entry. Every void the owner needs is already a signed object with a place in the
   order: an owner term start whose base is below the head voids every entry after the base (FK-0, FK-1); a
@@ -841,24 +841,24 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   a new stop condition in FK-1. The one case owner starts do not cover, a community whose only keeper-capable
   device is stolen with no other device to name, is the set of one that AO-6 already warns against.
 
-### Amendment 7, 2026-11-27: the checkpoint also commits to timeouts and frozen lines
-- Agreed: 2026-11-27. Rule ids: 6.1, 7.5.
+### Amendment 7: the checkpoint also commits to timeouts and frozen lines
+- Rule ids: 6.1, 7.5.
 - Was: the daily checkpoint holds roles, settings, ban and removed sets (6.1).
 - Now: it also holds a timeout set, and a line frozen by two valid claims (7.5) goes into the ban set, marked as
   frozen rather than banned.
 - Why: both are state. A member that skips a day's sealed entries through the checkpoint would otherwise miss
   running timeouts and frozen lines. It costs 32 B per checkpoint.
 
-### Amendment 8, 2026-11-27: the clock period is fixed at creation
-- Agreed: 2026-11-27. Rule ids: 4, 6.
+### Amendment 8: the clock period is fixed at creation
+- Rule ids: 4, 6.
 - Was: the genesis holds the owner key, the chain commitment, a salt, the community type, the protocol version
   and the history mode (4); the clock period of history-off ticks (6) had no fixed home.
 - Now: with history off, the genesis also holds the clock period, fixed for life. It is not a setting. Its
   value is still a guess (14, still open item 8).
 - Why: period numbers are part of every epoch reference. A period changed later would make them go backwards.
 
-### Amendment 9, 2026-11-27: rebuild seal parts, one seal per part, padded to the band
-- Agreed: 2026-11-27. Rule ids: 6, 7.4, TK-9, 11.4. Replaces the figures of Amendment 4.
+### Amendment 9: rebuild seal parts, one seal per part, padded to the band
+- Rule ids: 6, 7.4, TK-9, 11.4. Replaces the figures of Amendment 4.
 - Was: every part is listed under the Merkle root in the rekey header (6); Amendment 4 counted about 160 MB at
   100k with small seal parts of about two items each.
 - Now: each member's rebuild seal is a part of its own, found by its leaf. Seal parts are the one kind of part
@@ -871,8 +871,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   tree capacity and the rounded count otherwise hide. One seal per part pads only empty leaves and costs less
   than pairs padded to the band (about 227 MB).
 
-### Amendment 10, 2026-11-27: two more things the relay sees
-- Agreed: 2026-11-27. Rule ids: 11.4.
+### Amendment 10: two more things the relay sees
+- Rule ids: 11.4.
 - Was: 11.4 lists what the home relay sees, and does not list these two.
 - Now: the relay also sees which leaves were joined in a catch-up window, through the clear node ids of the
   missed-epoch list's cover wraps (6.1); and during a rebuild, roughly how many members are active, through
@@ -882,8 +882,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Why: join counts are already visible from door requests, and hiding the positions would need cover wraps for
   every node of a fixed level. No padding changes the fact that each online member fetches its own seal.
 
-### Amendment 11, 2026-11-27: lifting a ban and ending a timeout early
-- Agreed: 2026-11-27. Rule ids: 3, 6.1, 7.3, FK-5 (8.6).
+### Amendment 11: lifting a ban and ending a timeout early
+- Rule ids: 3, 6.1, 7.3, FK-5 (8.6).
 - Was: an admin signs bans and timeouts (3); a ban stays in the ban set for the community's life, and a timeout
   ends only at its end time (7.3); FK-5 restates bans and removals first; the checkpoint's removed set (6.1)
   holds keys removed or left.
@@ -898,8 +898,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   first would turn ban, lift, ban into ban, ban, lift and leave the line unbanned. A member that skips entries
   through a checkpoint would otherwise not see a banned line's key as removed.
 
-### Amendment 12, 2026-11-27: growing the tree
-- Agreed: 2026-11-27. Rule ids: 6, 6.1, FK-6 (8.6).
+### Amendment 12: growing the tree
+- Rule ids: 6, 6.1, FK-6 (8.6).
 - Was: the capacity is padded to the next power of two (6), and nothing grows it except a rebuild (7.4); the
   catch-up cover (6.1) assumes one capacity; FK-6 says nothing about depth.
 - Now: a grow rekey doubles the capacity by adding one level above the old root. Old node v at level l becomes
@@ -912,8 +912,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   278 MB at 131,073 (computed in spec 0.2). The renumbering is to be checked in the formal model before the
   byte freeze; a rebuild at a higher depth stays valid as the fallback.
 
-### Amendment 13, 2026-11-27: clock rules
-- Agreed: 2026-11-27. Rule ids: 0, 4, 6, 6.1. Closes the clock tick values of still-open item 8 of section 14.
+### Amendment 13: clock rules
+- Rule ids: 0, 4, 6, 6.1. Closes the clock tick values of still-open item 8 of section 14.
 - Was: KTK takes time as an input and has no clock of its own (0), with no bound on how far an entry's time may
   run ahead; the clock period had no values (Amendment 8: a guess); a running digest each hour (6.1), with no
   fixed window times.
@@ -927,8 +927,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   Each allowed period divides 3 hours and a day, so the missed-epoch list's 3-hour rhythm falls on period
   boundaries, and whole-hour windows keep that rhythm after a digest the keeper missed.
 
-### Amendment 14, 2026-11-27: the notice key, signed by the owner and carried by the keeper
-- Agreed: 2026-11-27. Rule ids: 3, 11.
+### Amendment 14: the notice key, signed by the owner and carried by the keeper
+- Rule ids: 3, 11.
 - Was: the owner signs the genesis, rotations, term starts, voter sets, admin grants and revocations, voids and
   keeper lost reports (3).
 - Now: the owner may also sign a notice key certificate for an official community (profile): a post with a second
@@ -939,15 +939,15 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Why: FK-1 has no rule for an owner-signed entry with a position of its own. A notice key changes no key, role
   or member, so a device that does not use it skips the entry instead of stopping.
 
-### Amendment 15, 2026-11-27: no rotating storage tags in version 1
-- Agreed: 2026-11-27. Rule ids: MD-3 (11.3). Closes still-open item 3 of section 14.
+### Amendment 15: no rotating storage tags in version 1
+- Rule ids: MD-3 (11.3). Closes still-open item 3 of section 14.
 - Now: version 1 keeps stable stream ids, as MD-3 recommends. Spec 0.2 keeps the bytes of rotating tags as an
   option that is not in force, with its labels reserved.
 - Why: as worked out in MD-3, rotating tags help against a copied database, little against the live relay, and
   cost catch-up and cursors.
 
-### Amendment 16, 2026-11-27: a quorum start still counts after a newer rotation
-- Agreed: 2026-11-27. Rule ids: TK-1 (8.4), FK-0 (d) (8.5), OW-3 (4.3), RL-6 (8.8).
+### Amendment 16: a quorum start still counts after a newer rotation
+- Rule ids: TK-1 (8.4), FK-0 (d) (8.5), OW-3 (4.3), RL-6 (8.8).
 - Was: TK-1 says every owner rotation clears the grants to vote, so that after a rotation no takeover is
   possible until the owner signs a fresh term start; FK-0 (d) forbids an owner rotation between a quorum
   start's parent owner start and the start itself. The two read differently once a newer rotation is held.
@@ -963,8 +963,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   start. Read by position, the rule is the same on every device whatever it holds, and the owner still ends such
   a term with its first start at the new count.
 
-### Amendment 17, 2026-11-27: two starts at one term, by kind; an owner start outranks a quorum start
-- Agreed: 2026-11-27. Rule ids: FK-0, FK-1 (8.5), CH-3 (5.3), FK-8, FK-10 (8.7), TK-3, TK-8 (8.4), RL-6, RL-7
+### Amendment 17: two starts at one term, by kind; an owner start outranks a quorum start
+- Rule ids: FK-0, FK-1 (8.5), CH-3 (5.3), FK-8, FK-10 (8.7), TK-3, TK-8 (8.4), RL-6, RL-7
   (8.8).
 - Was: FK-1 step 3 treats any two valid starts at one term alike: none of them counts, and the state is the
   longest common prefix of their bases. 8.5 lists "the owner and a quorum at the same moment" among the cases,
@@ -993,8 +993,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   a higher term with a lower base, so winning at the same term gives it no new power and ends most disputes at
   once.
 
-### Amendment 18, 2026-11-27: after a split vote only the owner recovers
-- Agreed: 2026-11-27. Rule ids: TK-4, TK-6 (8.4), FK-0 (a) (8.5).
+### Amendment 18: after a split vote only the owner recovers
+- Rule ids: TK-4, TK-6 (8.4), FK-0 (a) (8.5).
 - Was: TK-4 says a voter that would vote for another candidate or base waits for the next term number; TK-6 says
   that if votes split and no candidate reaches the quorum, proposals move to the next term number after another
   succession step, so liveness costs a term number, never safety.
@@ -1008,8 +1008,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   could never be valid. A retry round would need quorum starts that claim a later term than base + 1, and FK-0 (a)
   forbids that on purpose: it keeps voters the owner has replaced from claiming a high term.
 
-### Amendment 19, 2026-11-27: relay silence and a cut admin channel
-- Agreed: 2026-11-27. Rule ids: TK-3 (8.4), the false takeover paragraph after TK-9 (8.4), 9.
+### Amendment 19: relay silence and a cut admin channel
+- Rule ids: TK-3 (8.4), the false takeover paragraph after TK-9 (8.4), 9.
 - Was: TK-3 says relay silence alone never counts, so a relay that withholds heartbeats cannot provoke a takeover.
   The paragraph after TK-9 describes a false takeover as one "where the admin channel is cut off from an honest
   keeper that keeps working".
@@ -1024,8 +1024,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Why: TK-3 assumed two independent paths without saying so, and the false takeover paragraph described a
   takeover from a cut admin channel alone, which TK-3 itself forbids while the keeper still writes to relays.
 
-### Amendment 20, 2026-11-28: no start rests on an outranked term
-- Agreed: 2026-11-28. Rule ids: FK-0, FK-1, FK-3 (8.5), CH-3 (5.3), TK-8 (8.4), RL-6 (8.8).
+### Amendment 20: no start rests on an outranked term
+- Rule ids: FK-0, FK-1, FK-3 (8.5), CH-3 (5.3), TK-8 (8.4), RL-6 (8.8).
 - Was: by Amendment 17 an owner start outranks every quorum start at its (rotations, term), and a higher term with
   a valid start still wins (5.2 point 4). Read together, a start of a higher term may rest on the outranked quorum
   start or on an entry of its term: voters that never saw the owner start, or were kept from it by a relay, can
@@ -1044,8 +1044,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
 - Why: without it, Amendment 17's "the owner wins at its term" holds for one term only. With it, the owner start
   settles the race at its term for good, at the cost of one test in FK-0 that a relay applies as a member does.
 
-### Amendment 21, 2026-11-28: an owner-signed lost report is voided at the quorum start's position
-- Agreed: 2026-11-28. Rule ids: OW-3 (4.3), TK-3 (8.4), FK-0 (8.5), RL-6 (8.8).
+### Amendment 21: an owner-signed lost report is voided at the quorum start's position
+- Rule ids: OW-3 (4.3), TK-3 (8.4), FK-0 (8.5), RL-6 (8.8).
 - Was: TK-3 lets a keeper lost report signed by the owner key trigger a takeover, and OW-3 voids what the previous
   owner key signed from a rotation's void position. Neither says at which position a report carried in a quorum
   start sits. Amendment 16 checks the report under the owner key of the start's rotation count and leaves that
@@ -1066,8 +1066,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   device, can write again until an owner start at the new count arrives. Publishing that start with the rotation
   closes the gap, and the warning makes the case rare.
 
-### Amendment 22, 2026-11-28: the dead-term test applies at the newest rotation count held
-- Agreed: 2026-11-28. Rule ids: FK-0, FK-1, FK-3 (8.5), OW-3 (4.3), RL-6 (8.8).
+### Amendment 22: the dead-term test applies at the newest rotation count held
+- Rule ids: FK-0, FK-1, FK-3 (8.5), OW-3 (4.3), RL-6 (8.8).
 - Was: by Amendment 20 a quorum start outranked by a valid owner start at its (rotations, term) makes its term
   dead, and a start is valid only if the start of its base's term "counts at that term". A rotation's void
   position (OW-3) voids only owner-signed objects at or after it, so the owner key O_r that rotation r+1 retires
@@ -1093,8 +1093,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   no effect once the rotation is held. Publishing the rotation together with the count r+1 start keeps that
   window short.
 
-### Amendment 23, 2026-11-28: a rotation's void position is at or below the newest start of the old count
-- Agreed: 2026-11-28. Rule ids: OW-3 (4.3), FK-0 (8.5), RL-6 (8.8).
+### Amendment 23: a rotation's void position is at or below the newest start of the old count
+- Rule ids: OW-3 (4.3), FK-0 (8.5), RL-6 (8.8).
 - Was: OW-3 lets the owner put the void position of rotation k anywhere. By Amendment 16 an owner start that
   O_k-1 signs below that position stays valid by position, and by Amendment 22 no term at count k-1 is dead once
   rotation k is held. So in the window of Amendment 16 (rotation k held, no start at count k yet), with the void
@@ -1126,8 +1126,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   back an honest start at count k-1 posted after the rotation. A device that lags may not hold the newest start
   of the old count; the warning of Amendment 21 for a device behind the head covers that case.
 
-### Amendment 24, 2026-11-29: owner transfer
-- Agreed: 2026-11-29. Rule ids: 3, 4, OW-1 to OW-4 (4.1 to 4.4), 5.1, 5.2 point 4, CH-1 (5.3), AO-2 (8.3), FK-0,
+### Amendment 24: owner transfer
+- Rule ids: 3, 4, OW-1 to OW-4 (4.1 to 4.4), 5.1, 5.2 point 4, CH-1 (5.3), AO-2 (8.3), FK-0,
   FK-1, FK-3 (8.5), FK-8, FK-10 (8.7), TK-1 (8.4), RL-6, RL-7 (8.8).
 - Was: the owner is whoever holds the chain seed S (4.4). Handing a community over means handing over S, and the
   old owner, who still holds it, can reveal the next owner key at any time; 5.2 point 4 lets a chain with more
@@ -1177,8 +1177,8 @@ edited for them (decided 2026-11-27); where the two differ, the amendment wins. 
   rank that let it win would hand it any community back. Two steps made by one seed cannot be told apart from signed
   objects, so they freeze the community. After a hand-over the old seed can end a community, never take it back.
 
-### Amendment 25, 2026-11-29: what a relay takes, and who signs a heartbeat
-- Agreed: 2026-11-29. Rule ids: RL-3, RL-4 (5.4), RL-6, RL-7 (8.8), TK-8 (8.4), AO-7 (8.3), Amendment 24 point 9.
+### Amendment 25: what a relay takes, and who signs a heartbeat
+- Rule ids: RL-3, RL-4 (5.4), RL-6, RL-7 (8.8), TK-8 (8.4), AO-7 (8.3), Amendment 24 point 9.
 - Was: a relay stores control writes (entries, starts, owner steps, parts, heartbeats, descriptors, door answers)
   only under the relay write key of a start in force (TK-8) and keeps the newest two terms (RL-4). Under that gate a
   member cannot republish an entry a relay lacks (RL-3), and a start that a later step makes count can find its
