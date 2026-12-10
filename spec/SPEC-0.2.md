@@ -101,21 +101,55 @@ KTK is close to partial MLS (RFC 9420 with members holding only part of the tree
 | external commit | the door (10.1, 10.2): the joiner sends a request, the keeper adds it |
 | ciphersuite | one fixed suite (1.2): X-Wing in HPKE, Ed25519, HKDF-SHA256, AES-256-GCM |
 
-Where KTK differs, and why:
-- **Size.** Communities reach 100,000 to 200,000 members. A member holds about 17 keys instead of a tree, a join
-  packet is 3 to 6 KB, and a removal is about 2 wraps per level, so each member fetches one small bucket (8.3).
-- **Tor.** Joins and rekeys can travel over Tor, so objects are small, fixed in size or padded to classes (8.7).
+Where KTK differs, and why. Size alone is a weak reason: partial MLS would also make joins small. The reasons,
+in the order they weigh for us:
+- **One writer per term.** Only the keeper writes the chain and the rekeys (6). Admins send it signed requests
+  (7.1), so two changes at once are put in order by the keeper, not resolved by the relay or by every device.
+  When several members may commit, two commits on one epoch have to be settled, and over slow Tor links such
+  races get more likely; in KTK they do not arise in normal running. Terms and votes move the role on (6.1 to
+  6.7).
+- **Small objects, fixed in size or padded to classes.** Joins and rekeys can travel over Tor, and a relay sees
+  the size and timing of every object. KTK objects have a fixed size (a 3,584 B door request, a 294 B
+  certificate, a 211 B heartbeat) or are padded to the classes of 8.7, and a member fetches one bucket of a
+  rekey (8.3), so sizes say less about who joined, who left and who reads what. A fresh node key is wrapped
+  under each child key with AES-256-GCM (52 B, 8.2), not sent with HPKE to each copath node (the X-Wing enc
+  alone is 1,120 B, 2.3). Public key work happens only at the join.
   (profile) In Kryfo a community's relays follow each person's own mode: Private through Tor, Fast straight to
   every community server, Kryfo's or anyone else's; only an onion address needs Tor. No
   community picks its own route.
-- **One writer per term.** Only the keeper writes the chain and the rekeys (6). Admins send it requests, so two
-  changes at once are put in order by the keeper, not resolved by the relay. Terms and votes move the role on.
-- **Symmetric wraps.** A fresh node key is wrapped under each child key with AES-256-GCM, not sent with HPKE to
-  each copath node. Public key work happens only at the join.
-- **The relay holds nothing.** Relays store ciphertext and carry the chain. Order and membership come from the
-  signed chain, which every device checks.
+- **Relays hold no keys and decide neither order nor membership.** Relays store ciphertext and carry the chain.
+  Order and membership come from the signed chain, which every device checks. Relays do check what they store
+  (RL-6), gate door answers and can withhold; that is why relay silence alone never starts a takeover (6.2).
+- **Size, last.** Communities reach 100,000 to 200,000 members. The numbers at 200,000 are in the table below.
+  Against plain MLS, whose welcome carries the whole tree, the gap is large; against partial MLS it is smaller,
+  mostly the symmetric wraps, and not by itself a reason to leave a standard.
 - **Shared history.** With history on, each rekey carries a link back, so a new member reads the community's
   earlier posts from its root (8.5).
+
+At 200,000 members (tree depth 18). KTK figures from this spec and the outline; partial MLS has no settled draft,
+so its column gives the shape, not bytes:
+
+| | KTK | partial MLS |
+| :- | :- | :- |
+| keys a member holds | its path: 19 keys (1.5, 2.4) | its direct path secrets, about log2(n) + 1 = 19, plus whatever part of the public tree it keeps: depends on the draft |
+| join, what the joiner downloads | 3.3 KB with history on, 5.8 KB with history off (15) | a welcome with two log-size proofs (outline 7.2); bytes depend on the draft and the suite. Plain MLS: about 72 MB (outline 7.2, computed) |
+| one removal | 35 wraps, 1.9 KB raw; a member fetches 0.7 KB median, 2.0 KB in the worst bucket (outline 7.3, measured) | one commit with an update path: at least log2(n) = 18 HPKE ciphertexts, more where the tree has blanks, each with the suite's enc (1,120 B for X-Wing, 2.3); a member decrypts one. What a member downloads depends on the draft |
+| who can commit | the keeper of the term only (6) | any member the group's policy allows; two commits on one epoch need a rule to pick one |
+
+What KTK gives up:
+- **Members do not commit.** A member cannot refresh its own path when it wants. It can ask for a fresh leaf
+  with a rollover (10.3), but the change lands only when the keeper writes the rekey. Post-compromise security
+  for a member comes with the next keeper rekey that touches its path (a join or removal below it, a rollover, a
+  rebuild), not on demand. With history off every key ticks each period (1.5), which gives forward secrecy over
+  time, but a tick heals nothing: whoever holds a path can tick it too.
+- **Shared history reaches back.** A community that turns history on (fixed in the genesis, 4.1) lets a new
+  member read earlier posts, by design (8.5). Forward secrecy against later members is given up there.
+- **The keeper is a trust point for its term.** It holds every node key and makes every fresh one, so while it
+  holds the term it can read every post and could pass keys to someone outside the chain. The chain makes its
+  writes visible and fork evidence catches two histories (12), but nothing stops a keeper from reading. A stolen
+  keeper reads until a takeover and the rebuild after it (outline TK-8, TK-9).
+- **No standard behind it.** MLS has years of published analysis; KTK has its own models and an outside review
+  still to come.
 
 ## 1. Conventions
 
