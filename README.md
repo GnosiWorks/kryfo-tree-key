@@ -5,9 +5,9 @@
 Kryfo Tree Key (KTK) is the key tree Kryfo plans to use for large end-to-end encrypted communities: groups and
 channels from a few dozen to many thousands of members, with post-quantum protection, over Tor.
 
-Start with [OVERVIEW.md](OVERVIEW.md): what it is, why it is not MLS, how admins and keepers work, and what comes
-next. This repository holds the specification, the Rust core, its C ABI, the relay's checker in Go, the test vectors
-and the scripts and models behind them.
+[OVERVIEW.md](OVERVIEW.md) is the place to start. It explains the design, why it isn't MLS, how admins and
+keepers work and what comes next. This repository has the specification, the Rust core and its C ABI, the relay's
+checker in Go, and the test vectors with the scripts and models behind them.
 
 ## Layout
 
@@ -24,8 +24,8 @@ and the scripts and models behind them.
 
 ## Status
 
-- Specification outline 0.1.3, and the byte-level specification 0.2, draft 8 (not frozen; open items in its
-  section 16).
+- Specification outline 0.1.3, and the byte-level specification 0.2, draft 8. Not frozen yet, its section 16
+  has the open items.
 - C ABI version 4 with 95 calls, not frozen. Test vectors up to V90, made by the scripts in
   model/; spec section 14 lists the ones still to make.
 - Also in the library: read-auth keys for relays, the admin log route, late member keys for moved groups and
