@@ -1122,6 +1122,34 @@ differ only in the report, a member keeps the one with that report. Two rules fo
 Vector V40 (section 14) has the void position between the base and the start, at the start and one above it, and
 a report by the lost keeper's admin key.
 
+### 6.7 While the keeper is away
+Not a byte rule; what the rules above and the key schedule give. Members keep posting, reading, editing and
+reacting while the keeper is offline. A post needs only the content key of the epoch in force (8.5, 8.6), and with
+history off every member ticks its own path at each clock boundary (1.5), so all members reach the same root and
+the same content key with no new entry, rekey or heartbeat. The library test `tests/no_keeper.rs` shows this key
+side; relays and the app are not in it. One limit sits in the app: the freshness gate (outline AO-7, setting
+0x0002 in 7.3). A member stops sending, and says so, when no keeper-capable device has been heard from for F,
+default 180 minutes (60 to 720, a guess); reading goes on. Voters may sign heartbeats (11.1), so with the keeper
+down and one voter online, sending goes on through the whole outage. With every keeper-capable device down,
+sending stops after F, which by default comes before T.
+
+What waits is everything that needs a chain entry or a rekey: joins (no join packet, 10.5), removals, leaves, bans
+and their lifting, timeouts, role and setting changes, deleting a post (request action 8, also for one's own
+post), rollovers, and every rekey. So a member being removed keeps reading until a keeper rekeys. Requests are
+signed and carried whole (7.1), so an admin sends them again to the next keeper and it applies them.
+
+How long it waits, with the defaults of the owner start (6.1, all guesses): a voter may vote once the keeper has
+been silent for T = 360 minutes (60 to 4,320) on the admin channel and on every relay the voter reads (6.2).
+Successor i in the succession order proposes after T plus i succession steps of 20 minutes, and voters wait the
+vote wait, 120 seconds, after the first proposal they see (outline TK-6). With the first successor online a new
+term starts about T plus the vote wait after the keeper went quiet, one succession step later for each successor
+ahead of the proposer that is offline. A keeper lost report (6.6, reason 3), signed by the owner key or by the
+admin key that runs the lost keeper from another of its devices, or a hand-off (6.5, reason 4) skips T: the
+candidate proposes at once and only the vote wait is left. The owner can end an outage at any time with an owner
+start, and only the owner can when no majority of voters is online, when the votes for a term split (6.2), or
+when the start lists no voters. A takeover other than a planned hand-off is followed by a rebuild (10.6, outline
+TK-9).
+
 ## 7. Admin requests
 
 ### 7.1 Request (178 B plus the action body)
