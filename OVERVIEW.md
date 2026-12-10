@@ -29,8 +29,8 @@ standard than write its own, but at this size MLS doesn't fit yet.
   measured, that's about 36 MB at 100,000 members (computed), or 10 to 24 minutes of waiting over Tor. KTK sends
   3 to 6 KB.
 - **Ordering is hard.** When two admins change a group at the same moment, every device has to agree which change
-  came first, and MLS projects that run over relays need extra rules to pick a winner. In KTK most of these races
-  can't happen, see the keeper below.
+  came first, and MLS projects that run over relays need extra rules to pick a winner. KTK is built so that most
+  of these races can't happen, see the keeper below.
 - **The lighter variant isn't ready.** A "partial" MLS draft would shrink joins. As of November 2026 it has expired
   without a new version, and there's no Rust library for it. KTK's member side sits behind a clean interface, so
   it can be swapped out if that changes.
