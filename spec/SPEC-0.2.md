@@ -2028,6 +2028,28 @@ Clear header, 85 B: version (1), ER (36), post id (16, random per send, edit and
   signature, when there is one, is last. A reader takes the signatures from the end of the plaintext and checks
   that every byte between the body and them is zero. A post over 64 KB is refused.
 
+Room post body (Kryfo profile). The body of a post on a community room stream is one byte 0x02 (room body,
+version 1) followed by a UTF-8 JSON object, at most 60,000 B in all. Posts are sealed under CK as above; the room
+key of 8.5 is not used for posts. The object takes only these keys, each at most once:
+
+| key | value | rule |
+| :- | :- | :- |
+| `t` | string | the text; required unless `r` is present; not empty |
+| `fm` | array | formatting spans over `t` (the app's span list); only with `t` |
+| `q` | string, 32 lowercase hex | reply: the post id of a post on the same stream |
+| `ed` | string, 32 lowercase hex | edit: the post id of an earlier post on the same stream by the same pseudonym; `t` is the new text |
+| `r` | object `{"p": 32 lowercase hex, "e": string}` | reaction: `p` the post id it reacts to on the same stream, `e` one emoji, or empty to take the reaction back; with `r` no other key but `sl` |
+| `sl` | 1 | silent: no notification |
+
+- A reader drops the whole post, without showing it, on any other key, a repeated key, a value of the wrong type,
+  bad UTF-8 or JSON, a first byte other than 0x02, or a body over 60,000 B. No key names a sender: who posted comes
+  only from the certificate (PO-1).
+- Edits: a reader shows the post with the text of the newest edit by (time, post id) from the post's own
+  pseudonym; an edit by another pseudonym, or of a post the reader does not hold, is dropped or waits for it.
+- Reactions: per pseudonym and target, the newest by (time, post id) counts; an empty `e` takes it back. A
+  reaction needs the react permission (7.1, bit 1) where the reader applies roles.
+- Delete is not a body key: a post is deleted by request action 8 (7.1), also by its own sender.
+
 ### 8.7 Padding classes (profile)
 Blobs are padded to 256 B steps up to 4,096 B, then to 8, 16, 32 or 64 KB. Over 64 KB is refused. Padding is
 zero bytes: inside the AEAD where there is one, before the signature in a part. A post is padded as a
