@@ -87,27 +87,34 @@ accounts without asking for identity or payment.
 
 ## Where the project stands
 
-- A specification outline, version 0.1.3 (frozen), with the rules for ordering, takeovers, forks and post-quantum
-  use, plus an honest list of what's still open. The byte-level specification (0.2) is being written.
+- A specification outline, version 0.1.3 ([spec/OUTLINE-0.1.3.md](spec/OUTLINE-0.1.3.md)), with the rules for
+  ordering, takeovers, forks and post-quantum use, plus an honest list of what's still open.
+- The byte-level specification, 0.2 draft 8 ([spec/SPEC-0.2.md](spec/SPEC-0.2.md)). Not frozen: its section 16
+  lists what is still open.
 - A prototype of the tree, which is where the size figures above come from.
-- A small throwaway model that checks the fork and takeover rules across lots of random small runs. Two draft rules
-  the project rejected are kept in it, to show the checks actually catch them. It's a sanity check, not a proof.
+- A small toy model (model/chain_toy.py) that checks the fork and takeover rules across lots of random small runs.
+  Two draft rules the project rejected are kept in it, to show the checks actually catch them. It's a sanity
+  check, not a proof.
+- A TLA+ model of the chain rule, the repair, the ban set and the grow (model/tla), and a ProVerif model of late
+  member keys (model/proverif). Both are still growing, checked at small bounds, and neither is a proof.
 - The core library in Rust (crates/kryfo-ktk): the chain, the key tree, catch-up and the keeper's side. Like the
   design says, it has no networking, no clock and no storage of its own.
 - A C interface to the core (crates/kryfo-ktk-ffi), which is how the Kryfo apps will call it.
 - A deterministic simulator (crates/kryfo-ktk-sim): owner, keeper, voters, relays, the key tree and faults, all run
   from one seed, so any bug can be replayed exactly. The idea is borrowed from FoundationDB and TigerBeetle.
 - The relay's checker in Go (relaycheck/), which judges the same bytes the core writes.
-- Test vectors (vectors/) that the core and the relay's checker both have to match byte for byte.
-- A test plan and an audit scope.
+- Test vectors (vectors/) that the core and the relay's checker both have to match byte for byte, and the
+  scripts that make them (model/).
 
 ## What's next
 
-1. Specification 0.2, with exact byte layouts matching the test vectors here.
-2. An outside review of the specification by protocol cryptographers.
-3. A formal model of the new parts, then a full code audit before communities ship in Kryfo.
+1. Finish the open items of specification 0.2 and freeze the byte layouts.
+2. A second implementation of the test vectors.
+3. An outside review of the specification by protocol cryptographers.
+4. Grow the formal models over the new parts, then a full code audit before communities ship in Kryfo.
 
-KTK is open source: the code under AGPL-3.0-only, the specification and the test vectors under CC BY 4.0.
-The "Not audited yet" line stays until the audit is done.
+Kryfo Tree Key is open source: the code under AGPL-3.0-only, the specification and the test vectors under
+CC BY 4.0. The "Not audited yet" line stays until the audit is done.
 
-Questions, doubts and "this will break because..." are all very welcome. Open an issue.
+Questions, doubts and "this will break because..." are all very welcome. Open an issue. For security problems,
+see [SECURITY.md](SECURITY.md).

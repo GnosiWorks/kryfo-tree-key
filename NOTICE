@@ -8,6 +8,14 @@ The code is licensed under the GNU Affero General Public License, version 3
 only (AGPL-3.0-only), see LICENSE. This includes the scripts and the
 cross-check tools that make or check the test vectors.
 
-The specification and the test vectors (the vector data files) are licensed
-under the Creative Commons Attribution 4.0 International License (CC BY 4.0),
-see LICENSE-CC-BY-4.0. Attribution: "Kryfo Tree Key by GnosiWorks".
+The specification (spec/) and the test vectors (the vector data files in
+vectors/ and model/) are licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0), see LICENSE-CC-BY-4.0. Attribution:
+"Kryfo Tree Key by GnosiWorks". The scripts and the TLA+ and ProVerif models
+in model/ are code under AGPL-3.0-only.
+
+Third-party data: vectors/ed25519/ed-inputs.json carries inputs taken from
+the C2SP CCTV Ed25519 vectors (https://github.com/C2SP/CCTV) and the
+ed25519-speccheck cases (https://github.com/novifinancial/ed25519-speccheck,
+Apache-2.0). They keep their own terms. model/ed25519/fetch.sh fetches the
+originals; they are not kept in this repository.

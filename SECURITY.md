@@ -1,0 +1,26 @@
+# Security
+
+Kryfo Tree Key is not audited yet. Please report security problems privately first.
+
+## Scope
+
+- the Rust core (crates/kryfo-ktk), the C ABI (crates/kryfo-ktk-ffi) and the simulator
+- the relay's checker (relaycheck/)
+- the specification (spec/) and the test vectors (vectors/): a rule that lets an attacker read, forge, fork or
+  take over a community counts, even if the code follows it
+
+## How to report
+
+- GitHub: a [private security advisory](https://github.com/GnosiWorks/kryfo-tree-key/security/advisories/new)
+- Email: gnosiworks@proton.me
+
+Please don't open a public issue for a security problem.
+
+A short note is enough: what an attacker can do and what they need first, the commit or spec section, and the
+steps or a proof of concept.
+
+## What happens next
+
+You get a reply as soon as possible, with whether the problem reproduces. Fixes for anything that breaks
+confidentiality, authenticity or the fork rules come first. Credit is by handle only, and only if you want it.
+There is no bug bounty.
