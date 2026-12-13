@@ -2,6 +2,8 @@
 
 **Not audited yet.** A specification review and a code audit are planned before any release.
 
+You can fund the review on Open Collective: https://opencollective.com/kryfo/projects/ktk-review
+
 Kryfo Tree Key (KTK) is the key tree Kryfo plans to use for large end-to-end encrypted communities: groups and
 channels from a few dozen to many thousands of members, with post-quantum protection, over Tor.
 
