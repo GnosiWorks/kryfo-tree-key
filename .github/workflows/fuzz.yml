@@ -1,0 +1,37 @@
+name: fuzz
+
+# a short smoke round of every cargo-fuzz target; the 24 h gate before a release runs locally (fuzz/README.md)
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      KTK_FUZZ_NIGHTLY: nightly-2026-12-02
+      KTK_FUZZ_WORK: ${{ github.workspace }}/fuzz-work
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$KTK_FUZZ_NIGHTLY" --profile minimal
+      - run: cargo "+$KTK_FUZZ_NIGHTLY" install --locked cargo-fuzz --version 0.13.2
+      - run: fuzz/run.sh build
+      - run: fuzz/run.sh fuzz 20
+      # run.sh logs a round and goes on; a crash, leak, oom or timeout leaves a file under artifacts
+      - run: |
+          left=$(find "$KTK_FUZZ_WORK/artifacts" -type f ! -name 'slow-unit-*' | wc -l)
+          echo "artifacts: $left"
+          test "$left" -eq 0
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz-work/artifacts
+          retention-days: 14
