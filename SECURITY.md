@@ -31,5 +31,4 @@ confidentiality, authenticity or the fork rules come first. Credit is by handle 
 There is no bug bounty.
 
 Please keep a report private until a fix is out or we agree on a date together. When it is fixed, we publish a
-GitHub security advisory and list the fix in CHANGELOG.md. We will not take action against research done in
-good faith within this policy.
+GitHub security advisory and list the fix in CHANGELOG.md.
