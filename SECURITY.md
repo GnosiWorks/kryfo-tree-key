@@ -26,9 +26,16 @@ steps or a proof of concept.
 
 ## What happens next
 
-You get a reply as soon as possible, with whether the problem reproduces. Fixes for anything that breaks
+You get a first reply within 7 days, with whether the problem reproduces. Fixes for anything that breaks
 confidentiality, authenticity or the fork rules come first. Credit is by handle only, and only if you want it.
 There is no bug bounty.
+
+## Safe harbor
+
+Research done in good faith under this policy is authorized. We will not take legal action against you or ask
+anyone else to, as long as you avoid harm to users and their data, don't degrade services, and give us
+reasonable time to fix a problem before you publish it. If someone else takes legal action over research done
+under this policy, we will say that it was authorized.
 
 Please keep a report private until a fix is out or we agree on a date together. When it is fixed, we publish a
 GitHub security advisory and list the fix in CHANGELOG.md.
