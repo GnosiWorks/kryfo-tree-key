@@ -1,6 +1,7 @@
 # Releasing
 
-Kryfo Tree Key ships as source: a release is a signed git tag on main. There are no binary downloads; apps
+Kryfo Tree Key ships as source: a release is a signed git tag on main, and other tags, such as a
+specification review tag, are signed the same way. There are no binary downloads; apps
 build the library themselves from a tag.
 
 ## Before a tag
@@ -12,7 +13,7 @@ build the library themselves from a tag.
 
 ## The tag
 
-- `git tag -s vX.Y.Z` with the project's signing key; tags are never moved or deleted.
+- Release tags are `git tag -s vX.Y.Z` with the project's signing key; no tag is moved or deleted.
 - Versions follow the workspace version in Cargo.toml.
 
 ## Same build from the same tag
@@ -28,4 +29,4 @@ Made at tag time and attached to the release, not kept in the repo:
     cargo install --locked cargo-cyclonedx
     cargo cyclonedx --format json
 
-It writes one file per crate from Cargo.lock; relaycheck's one dependency is in relaycheck/go.mod.
+It writes a bom.json next to each crate's Cargo.toml; relaycheck's one dependency is in relaycheck/go.mod.

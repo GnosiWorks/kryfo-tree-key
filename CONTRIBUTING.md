@@ -9,7 +9,7 @@ private route in [SECURITY.md](SECURITY.md), not into an issue.
 
 ## Checks
 
-Every change passes these before it lands, and CI runs them on every push and pull request:
+Every change passes these before it lands, and CI runs them on pushes to main and on pull requests:
 
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
