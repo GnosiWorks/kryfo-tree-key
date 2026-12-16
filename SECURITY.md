@@ -14,12 +14,12 @@ fixes.
 - the specification (spec/) and the test vectors (vectors/): a rule that lets an attacker read, forge, fork or
   take over a community counts, even if the code follows it
 
-## How to report
+## Reporting a vulnerability
 
 - GitHub: a [private security advisory](https://github.com/GnosiWorks/kryfo-tree-key/security/advisories/new)
 - Email: gnosiworks@proton.me
 
-Please don't open a public issue for a security problem.
+Please don't open a public issue for a vulnerability.
 
 A short note is enough: what an attacker can do and what they need first, the commit or spec section, and the
 steps or a proof of concept.
@@ -37,5 +37,7 @@ anyone else to, as long as you avoid harm to users and their data, don't degrade
 reasonable time to fix a problem before you publish it. If someone else takes legal action over research done
 under this policy, we will say that it was authorized.
 
-Please keep a report private until a fix is out or we agree on a date together. When it is fixed, we publish a
-GitHub security advisory and list the fix in CHANGELOG.md.
+## Disclosure
+
+We follow coordinated disclosure: please keep a report private until a fix is out or we agree on a date
+together. When it is fixed, we publish a GitHub security advisory and list the fix in CHANGELOG.md.
